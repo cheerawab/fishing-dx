@@ -4,6 +4,22 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## Items (brick buttons) and bait (sensor held down)
+- `p_it[p]`: 0 none, 1 net, 2 tangle, 3 double; drawn next to the rod. Used with LEFT (P1) /
+  RIGHT (P2): `use_item(p)`. A round starts with a net; a chest now gives 2 or 3 instead of
+  acting at once. A stunned player cannot use an item.
+- Bait: sensor down with an empty hook for 6 ticks -> `bait()` moves the swim depth (`f_y0`)
+  of fish within 70 px towards the hook, 3 px a tick; 3 s at most, then 8 s off (`p_ba`, `p_bc`).
+  A short press is still the strike (on the press edge), so a held strike turns into bait.
+- The recorder has six channels now: the two buttons are `in_b[0]`, `in_b[1]` (read in
+  `read_in()`), `rp_v[4]`, `rp_v[5]`. The brick as P2 writes `rp_v[5]` itself; it never baits.
+- Event link: 13 kinds x 49 time steps (1.2 s of a 60 s round), format 13 / 15 / 17. Kind 9 and
+  10 are now "item used", 11 chest landed, 12 net thrown. What a net caught is NOT in the link:
+  the event film shows the net but not its fish, and its running score can be behind until
+  the end (the final scores are the link's). The full replay is exact as before.
+- Cost: 2,185 blocks, .rbf 79 KB; on the slow brick model 466 of 600 pictures (was 495).
+- Nobody has played it: the numbers (net 30 x 22 px, bait 70 px / 3 s / 8 s) are guesses.
+
 ## Ports are a setting
 - The ports the game starts with are A + 1 (P1) and D + 4 (P2) since the owner asked for it
   (they were B + 1 and C + 2).

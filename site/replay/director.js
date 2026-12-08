@@ -33,8 +33,10 @@ const EATEN = 5;
 const SHARK = 6;
 const BOOT = 7;
 const STUNG = 8;
-const TANGLE = 9; // a chest was landed, the other player's line is tangled
-const DOUBLE = 10; // a chest was landed, double points for 8 seconds
+const TANGLE = 9; // item used: the other player's line is tangled
+const DOUBLE = 10; // item used: double points for 8 seconds
+const CHEST = 11; // a chest was landed: an item for later
+const NET = 12; // item used: the net
 const JELLY_SPEED = 26;
 const DOWN_SPEED = 55;
 const HOOK_X = [44, 134];
@@ -58,7 +60,7 @@ export function decode(fragment) {
     const step = Math.floor(e / (2 * LINK.kinds));
     const kind = Math.floor(e / 2) % LINK.kinds;
     if (step >= LINK.timeSteps) return { error: 'time' };
-    if (kind > DOUBLE) return { error: 'kind' };
+    if (kind > NET) return { error: 'kind' };
     events.push({ step, kind, p: e % 2, t: ((step + 0.5) / LINK.timeSteps) * ROUND });
   }
   return { scores: [v[0], v[1]], events, text: s, round: ROUND };
@@ -67,9 +69,10 @@ export function decode(fragment) {
 /**
  * What every event did to its player's score, in the order of the events: a fish or a chest
  * gets up to 3 points more for the streak (catches in a row), double while a chest's double
- * lasts and double in the last 15 seconds; a boot costs 3. null for events without points.
- * (Times are only known to a second or so: near a change the film can be off; the final scores
- * come from the link itself.)
+ * lasts and double in the last 15 seconds; a boot costs 3. null for events without points
+ * and for the net (the link does not say what it caught).
+ * (Times are only known to a second or so, and a net's catch counts for the streak: the film
+ * can be off; the final scores come from the link itself.)
  */
 export function pointsOfAll(events) {
   const streak = [0, 0];
@@ -85,10 +88,11 @@ export function pointsOfAll(events) {
       streak[p] = 0;
       return null;
     }
+    if (e.kind === DOUBLE) double[p] = e.t + 8;
+    if (e.kind === TANGLE || e.kind === DOUBLE || e.kind === NET) return null;
     const base = e.kind <= 3 ? POINTS[e.kind] : POINTS[5];
     const points = (base + Math.min(streak[p], 3)) * (e.t < double[p] ? 2 : 1) * (e.t >= ROUND - 15 ? 2 : 1);
     streak[p] += 1;
-    if (e.kind === DOUBLE) double[p] = e.t + 8;
     return points;
   });
 }
@@ -171,6 +175,8 @@ export function plan(data) {
   }
   for (let i = 1; i < sharks.length; i++) sharks[i].t = Math.max(sharks[i].t, sharks[i - 1].t + 5.2);
 
+  // items are used at once, whatever the hook does
+  const uses = [0, 1].map((p) => data.events.filter((e) => e.p === p && (e.kind === TANGLE || e.kind === DOUBLE || e.kind === NET)));
   const attempts = [[], []];
   for (let p = 0; p < 2; p++) {
     let free = 0; // the hook is free from here on
@@ -178,9 +184,9 @@ export function plan(data) {
     let slotFree = -T0; // the player's fish slot is empty from here on
     for (let n = 0; n < data.events.length; n++) {
       const e = data.events[n];
-      if (e.p !== p || e.kind === SHARK) continue;
+      if (e.p !== p || e.kind === SHARK || e.kind === TANGLE || e.kind === DOUBLE || e.kind === NET) continue;
       let a;
-      if (e.kind <= 3 || e.kind === BOOT || e.kind === TANGLE || e.kind === DOUBLE) {
+      if (e.kind <= 3 || e.kind === BOOT || e.kind === CHEST) {
         // something is reeled in: a fish, a boot (kind 4 on the hook) or a chest (5)
         const k = e.kind <= 3 ? e.kind : e.kind === BOOT ? 4 : 5;
         const up = UP_SPEED[k];
@@ -189,7 +195,12 @@ export function plan(data) {
         // it was hooked where its kind swims, or higher when there was no time for that
         let D = HIGHEST[k] - 40 + Math.floor(rnd() * (ROOM[k] + 1));
         while (D > 5 && Math.abs(D - depth) / DOWN_SPEED + D / up > avail) D -= 1;
-        a = { kind: 'catch', k, D, tStrike: T - D / up, T, points: points[n], gift: e.kind === TANGLE ? 'tangle' : e.kind === DOUBLE ? 'double' : '' };
+        a = { kind: 'catch', k, D, tStrike: T - D / up, T, points: points[n] };
+        if (k === 5) {
+          // what was in the chest shows when it is used (not used: the link does not say)
+          const used = data.events.slice(n + 1).find((x) => x.p === p && (x.kind === TANGLE || x.kind === DOUBLE || x.kind === CHEST));
+          a.item = used && used.kind === DOUBLE ? 3 : 2;
+        }
         free = T;
         depth = 0;
       } else if (e.kind === STUNG) {
@@ -231,7 +242,7 @@ export function plan(data) {
       attempts[p].push(a);
     }
   }
-  return { attempts, sharks, jellies };
+  return { attempts, sharks, jellies, uses };
 }
 
 export class Replay {
@@ -264,6 +275,7 @@ export class Replay {
     this.hooked = [false, false];
     this.sharkNo = 0;
     this.jellyNo = 0;
+    this.useNo = [0, 0];
     this.count = 0;
     const G = this.G;
     // the game's own random numbers (new fish): another sequence for another link
@@ -309,6 +321,7 @@ export class Replay {
       G.j_st = 0;
       G.p_cb[0] = G.p_cb[1] = 0;
       G.p_dbl[0] = G.p_dbl[1] = 0;
+      G.p_net[0] = G.p_net[1] = 0;
       G.anim = 0;
       this.sfx(13);
     }
@@ -395,6 +408,28 @@ export class Replay {
     G.p_ring[p] = Math.max(G.p_ring[p] - dt, 0);
     G.p_pop[p] = Math.max(G.p_pop[p] - dt, 0);
     G.p_dbl[p] = Math.max(G.p_dbl[p] - dt, 0);
+    G.p_net[p] = Math.max(G.p_net[p] - dt, 0);
+    // the item is used when the link says so
+    const use = this.plan.uses[p][this.useNo[p]];
+    if (use && tau >= use.t) {
+      this.useNo[p] += 1;
+      G.p_it[p] = 0;
+      if (use.kind === TANGLE) {
+        G.p_stun[1 - p] = 4;
+        G.p_popv[1 - p] = -4;
+        G.p_pop[1 - p] = 1.6;
+        this.sfx(6);
+      } else if (use.kind === DOUBLE) {
+        G.p_dbl[p] = 8;
+        G.p_popv[p] = -5;
+        G.p_pop[p] = 1.2;
+        this.sfx(5);
+      } else {
+        // the net is thrown (what it caught is not in the link)
+        G.p_net[p] = 0.5;
+        this.sfx(5);
+      }
+    }
     const a = this.plan.attempts[p][this.next[p]];
     if (!a) return;
     let d = G.p_d[p];
@@ -443,14 +478,7 @@ export class Replay {
           G.p_cb[p] += 1;
           G.p_popv[p] = a.points;
           if (a.k <= 3) G.p_n[p] += 1;
-          if (a.gift === 'tangle') {
-            G.p_stun[1 - p] = 4;
-            G.p_popv[1 - p] = -4;
-            G.p_pop[1 - p] = 1.6;
-          } else if (a.gift === 'double') {
-            G.p_dbl[p] = 8;
-            G.p_popv[p] = -5;
-          }
+          if (a.k === 5) G.p_it[p] = a.item;
           this.sfx(a.k === 2 || a.k === 3 || a.k === 5 ? 5 : 4);
         }
       }

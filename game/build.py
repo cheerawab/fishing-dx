@@ -24,12 +24,15 @@ from studio import ev3s  # noqa: E402
 
 OUT = ROOT / "fish_duel_dx.ev3s"
 
-# What a full replay records, in this order (game.ev3s.in reads rp_v[0..3] after rp_sample()).
+# What a full replay records, in this order (game.ev3s.in reads rp_v[0..5] after rp_sample()):
+# the two reels, the two touch sensors, the LEFT and RIGHT buttons of the brick.
 CHANNELS = [
     replay.reel("in_m[0]", 3),
     replay.reel("in_m[1]", 3),
     replay.switch("in_t[0] == 1"),
     replay.switch("in_t[1] == 1"),
+    replay.switch("in_b[0] == 1"),
+    replay.switch("in_b[1] == 1"),
 ]
 
 

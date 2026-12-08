@@ -11,14 +11,14 @@ const { decode, pointsOfAll, Replay, ROUND, TOTAL } = page as any;
 
 const B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const pair = (v: number) => B36[Math.floor(v / 36)] + B36[v % 36];
-/** A link as the game writes it: scores, format (7, 9, 11 = 60, 90, 30 s), events [step, kind, player]. */
+/** A link as the game writes it: scores, format (13, 15, 17 = 60, 90, 30 s), events [step, kind, player]. */
 function link(scores: number[], format: number, events: number[][]) {
-  const pairs = [scores[0], scores[1], 45 * format + events.length, ...events.map(([step, kind, p]) => (step * 12 + kind) * 2 + p)];
+  const pairs = [scores[0], scores[1], 45 * format + events.length, ...events.map(([step, kind, p]) => (step * 13 + kind) * 2 + p)];
   while (pairs.length < 47) pairs.push(0);
   return pairs.map(pair).join('');
 }
 
-const LINK = '091V9H1E233D3E6L706Y7T9SAVC1DFG7I3J1JMM1M0OPPTQ2RST3V0WBZJ000000000000000000000000000000000000';
+const LINK = '0S0OH40P1E272Y3V666X6I7Y9QAED6EUF7HFI4IGJLKLL9LYNWO1QHQSS6TNUPW2VVYO00000000000000000000000000';
 
 interface Shown {
   t: number;
@@ -34,6 +34,7 @@ function film(link: string) {
   const shown: Shown[] = [];
   let pop = [0, 0];
   let shark = 0;
+  let net = [0, 0];
   let dark = 0;
   while (!r.done) {
     r.step(1 / 30);
@@ -42,9 +43,11 @@ function film(link: string) {
     if (r.phase === 'round') {
       for (let p = 0; p < 2; p++) {
         if (G.p_pop[p] > pop[p]) shown.push({ t: r.tau, p, kind: G.p_popv[p] > 0 ? 'catch' : ['lost', 'gulp', 'boot', 'sting', 'tangle', 'double'][-G.p_popv[p]], pts: G.p_popv[p] });
+        if (G.p_net[p] > net[p]) shown.push({ t: r.tau, p, kind: 'net' });
       }
       if (G.sh_st === 2 && shark !== 2) shown.push({ t: r.tau, kind: 'shark' });
       pop = [...G.p_pop];
+      net = [...G.p_net];
       shark = G.sh_st;
       // every picture has the score bar and the sea bed
       if (!r.lcd.get(60, 0) || !r.lcd.get(5, 126)) dark++;
@@ -55,9 +58,9 @@ function film(link: string) {
 
 describe('Fish Duel DX replay page', () => {
   it('reads the length of the round from the link (a game setting: 60, 90 or 30 s)', () => {
-    // third pair: 45 * format + events; format 11 = 30 s
+    // third pair: 45 * format + events; format 17 = 30 s
     const n = decode(LINK).events.length;
-    const short = LINK.slice(0, 4) + pair(45 * 11 + n) + LINK.slice(6);
+    const short = LINK.slice(0, 4) + pair(45 * 17 + n) + LINK.slice(6);
     const d = decode(short);
     expect(d.round).toBe(30);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,17 +69,17 @@ describe('Fish Duel DX replay page', () => {
     const f = film(short);
     expect(f.r.t).toBeGreaterThanOrEqual(TOTAL - 30);
     expect(f.r.t).toBeLessThan(TOTAL - 25);
-    expect(decode(LINK.slice(0, 4) + pair(45 * 9 + n) + LINK.slice(6)).round).toBe(90);
-    expect(decode(LINK.slice(0, 4) + pair(45 * 8 + n) + LINK.slice(6)).error).toBeDefined();
+    expect(decode(LINK.slice(0, 4) + pair(45 * 15 + n) + LINK.slice(6)).round).toBe(90);
+    expect(decode(LINK.slice(0, 4) + pair(45 * 14 + n) + LINK.slice(6)).error).toBeDefined();
     // links of older versions of the game are refused
-    expect(decode(LINK.slice(0, 4) + pair(45 * 1 + n) + LINK.slice(6)).error).toBe('format');
+    expect(decode(LINK.slice(0, 4) + pair(45 * 7 + n) + LINK.slice(6)).error).toBe('format');
     expect(decode(LINK).round).toBe(60);
   }, 60000);
 
   it('reads the link', () => {
     const d = decode('#' + LINK);
-    expect(d.scores).toEqual([9, 67]);
-    expect(d.events.length).toBe(26);
+    expect(d.scores).toEqual([28, 24]);
+    expect(d.events.length).toBe(31);
     expect(d.events.every((e: { t: number }) => e.t >= 0 && e.t < ROUND)).toBe(true);
     expect(decode('').error).toBeDefined();
     expect(decode(LINK.slice(2)).error).toBeDefined();
@@ -86,7 +89,7 @@ describe('Fish Duel DX replay page', () => {
   /** Every event of the link is on the film, near its time; nothing else is. */
   function matches(l: string, tolerance: number) {
     const { data, r, shown, sounds, dark } = film(l);
-    const names = ['catch', 'catch', 'catch', 'catch', 'lost', 'gulp', 'shark', 'boot', 'sting', 'catch', 'double'];
+    const names = ['catch', 'catch', 'catch', 'catch', 'lost', 'gulp', 'shark', 'boot', 'sting', 'tangle', 'double', 'catch', 'net'];
     const points = pointsOfAll(data.events);
     const left = [...shown];
     let worst = 0;
@@ -99,9 +102,8 @@ describe('Fish Duel DX replay page', () => {
     };
     data.events.forEach((e: { kind: number; p: number; t: number }, i: number) => {
       const kind = names[e.kind];
-      take(kind, e.p, e.t, kind === 'catch' ? points[i] : null, `${kind} (event kind ${e.kind}) of P${e.p + 1}`);
-      // a chest that tangles: the other player sees it
-      if (e.kind === 9) take('tangle', 1 - e.p, e.t, null, `tangled line of P${2 - e.p}`);
+      // a tangled line is shown at the other player
+      take(kind, e.kind === 9 ? 1 - e.p : e.p, e.t, kind === 'catch' ? points[i] : null, `${kind} (event kind ${e.kind}) of P${e.p + 1}`);
     });
     expect(left).toEqual([]);
     expect(worst).toBeLessThan(tolerance);
@@ -112,34 +114,45 @@ describe('Fish Duel DX replay page', () => {
   }
 
   it('shows every event of the link at its time and ends with the same scores', () => {
-    // one time step of the link is 1.1 s
-    const { r, sounds } = matches(LINK, 1.2);
+    // one time step of the link is 1.2 s
+    const { r, sounds } = matches(LINK, 1.3);
     expect(r.t).toBeGreaterThanOrEqual(TOTAL);
     // jingles: start, strikes, catches, shark, double points, time up, result
     for (const n of [1, 2, 4, 7, 9, 11, 12, 13]) expect(sounds).toContain(n);
   }, 60000);
 
-  it('knows the streak, the boot, the chest and the jellyfish', () => {
-    // [step of 1.1 s, kind, player]
+  it('knows the streak, the boot, the chest, the items and the jellyfish', () => {
+    // [step of 1.2 s, kind, player]
     const events = [
+      [2, 12, 1], // P2 throws the net (what it caught is not in the link)
       [3, 0, 0], // P1 small fish: 1
-      [6, 1, 0], // striped: 2 + 1
-      [9, 0, 0], // small: 1 + 2
-      [10, 8, 1], // P2 stung
-      [13, 7, 0], // P1 boot: -3, streak gone
-      [16, 0, 0], // small: 1
-      [20, 10, 0], // chest, double: 2 + 1
-      [23, 2, 0], // big fish within 8 s: (5 + 2) * 2
-      [26, 1, 1], // P2 striped: 2
-      [30, 9, 1], // P2 chest, P1 tangled: 2 + 1
-      [34, 8, 0], // P1 stung ...
-      [37, 8, 1], // ... and 3.3 s later P2, by the same jellyfish
-      [44, 3, 1], // P2 golden in the last 15 s: 8 * 2 (the streak went with the sting)
+      [5, 1, 0], // striped: 2 + 1
+      [8, 0, 0], // small: 1 + 2
+      [9, 8, 1], // P2 stung
+      [11, 7, 0], // P1 boot: -3, streak gone
+      [14, 0, 0], // small: 1
+      [17, 11, 0], // chest: 2 + 1, an item
+      [18, 10, 0], // P1 uses it: double points for 8 s
+      [20, 2, 0], // big fish within those 8 s: (5 + 2) * 2
+      [23, 1, 1], // P2 striped: 2
+      [26, 11, 1], // P2 chest: 2 + 1
+      [28, 9, 1], // P2 uses it: P1's line is tangled
+      [31, 8, 0], // P1 stung ...
+      [34, 8, 1], // ... and 3.7 s later P2, by the same jellyfish
+      [40, 3, 1], // P2 golden in the last 15 s: 8 * 2 (the streak went with the sting)
     ];
-    expect(pointsOfAll(decode(link([0, 0], 7, events)).events)).toEqual([1, 3, 3, null, -3, 1, 3, 14, 2, 3, null, null, 16]);
-    const l = link([22, 21], 7, events);
-    const { r, shown } = matches(l, 1.6);
-    expect(shown.map((s: Shown) => s.kind)).toEqual(expect.arrayContaining(['boot', 'sting', 'tangle', 'double']));
+    expect(pointsOfAll(decode(link([0, 0], 13, events)).events)).toEqual([null, 1, 3, 3, null, -3, 1, 3, null, 14, 2, 3, null, null, null, 16]);
+    const l = link([22, 21], 13, events);
+    const { r, shown } = matches(l, 1.7);
+    expect(shown.map((s: Shown) => s.kind)).toEqual(expect.arrayContaining(['boot', 'sting', 'tangle', 'double', 'net']));
+    // the item next to the rod: the net at first, gone when thrown, the chest's until it is used
+    const f = new Replay(decode(l), () => {});
+    const items: number[][] = [];
+    while (!f.done) {
+      f.step(1 / 30);
+      if (f.phase === 'round' && String(items[items.length - 1]) !== String([...f.G.p_it])) items.push([...f.G.p_it]);
+    }
+    expect(items).toEqual([[1, 1], [1, 0], [3, 0], [0, 0], [0, 2], [0, 0]]);
     // one jellyfish for the two stings that fit together
     expect(r.plan.jellies.length).toBe(2);
     expect(r.plan.jellies[1].stings.length).toBe(2);
@@ -150,7 +163,7 @@ describe('Fish Duel DX replay page', () => {
     const b = film(LINK);
     expect(a.shown).toEqual(b.shown);
     expect([...a.r.lcd.bytes]).toEqual([...b.r.lcd.bytes]);
-    const empty = film(link([0, 0], 7, []));
+    const empty = film(link([0, 0], 13, []));
     expect(empty.shown).toEqual([]);
     expect([...empty.r.G.p_sc]).toEqual([0, 0]);
     // three whole rounds: slow when the machine is busy
