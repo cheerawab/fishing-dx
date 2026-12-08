@@ -97,7 +97,7 @@ impl Hand {
         let hooked = g.arr("p_f")[p];
         let hw = g.arr("k_hw");
         let now = g.vm.time();
-        let motor = 1 + p as u8;
+        let motor = [0u8, 3][p];
         let depth = g.arr("p_d")[p] as f64;
         let mut target = depth;
         if hooked >= 0.0 {
@@ -148,7 +148,7 @@ impl Hand {
         turn += self.s.tremor * pull * dt * 10.0 * self.rng.gauss();
         g.vm.set_motor_position(motor, deg + turn);
         g.vm.hold_motor(motor, true);
-        g.vm.set_touch(1 + p as u8, now < self.press_until);
+        g.vm.set_touch([1u8, 4][p], now < self.press_until);
     }
 }
 
@@ -179,7 +179,7 @@ fn main() {
         for h in hands.iter_mut() {
             h.step(&mut g, 0.02);
         }
-        let (b, cc) = (g.vm.motor(1).degrees, g.vm.motor(2).degrees);
+        let (b, cc) = (g.vm.motor(0).degrees, g.vm.motor(3).degrees);
         writeln!(text, "{:.2}\t{:.2}\t{:.2}\t{}\t{}", g.vm.time() - t0, b, cc, (hands[0].press_until > g.vm.time()) as u8, (hands[1].press_until > g.vm.time()) as u8).unwrap();
     }
     std::fs::write(out, text).unwrap();

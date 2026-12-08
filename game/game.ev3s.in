@@ -1,6 +1,6 @@
 # Fish Duel DX: two-player fishing game for the EV3 brick, made with EV3 Studio.
 #
-# P1: large motor B (the reel) + touch sensor 1.  P2: large motor C + touch sensor 2.
+# P1: large motor A (the reel) + touch sensor 1.  P2: large motor D + touch sensor 4.
 # (Other ports can be chosen in the settings, or for good in the lines `var o_m` and `var o_t`.)
 # Turn your motor by hand to lower and raise the hook. Press the touch sensor at the
 # moment a fish is at your hook to strike. A hooked fish pulls the motor: reel it up to
@@ -136,8 +136,8 @@ var o_shk = 0
 var o_cpu = 0
 # where the reels and the touch sensors are plugged in, for P1 and P2:
 # o_m: motor port 0 = A, 1 = B, 2 = C, 3 = D.  o_t: sensor port 0 = 1 ... 3 = 4.
-var o_m = [1, 2]
-var o_t = [0, 1]
+var o_m = [0, 3]
+var o_t = [0, 3]
 var o_top = 0
 # what read_in() found: degrees of the two reels, the two sensors (1 = pressed)
 var in_m = [0, 0]
@@ -1003,7 +1003,7 @@ def tutor_step(n):
         sh_t = 0.5
     sfx = 2
 
-# Tutorial: P1 practises with reel B and sensor 1, one thing per step. The first three steps go
+# Tutorial: P1 practises with its reel and sensor, one thing per step. The first three steps go
 # on by themselves when done; RIGHT is the next step, CENTER leaves. Nothing is recorded.
 def tutorial():
     wait until not button.left

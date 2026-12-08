@@ -5,6 +5,8 @@ Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fi
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
 ## Ports are a setting
+- The ports the game starts with are A + 1 (P1) and D + 4 (P2) since the owner asked for it
+  (they were B + 1 and C + 2).
 - `o_m` (motor port of P1, P2: 0-3 = A-D), `o_t` (sensor port 0-3 = 1-4). The language has no
   port in a variable, so `read_in()` reads the chosen ports with if-chains into `in_m`, `in_t`,
   and `reel(p, power)` drives the chosen motor; only the chosen ports are touched.
