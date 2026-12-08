@@ -83,7 +83,7 @@ var zn = 0
 #                    the step against the last tick, zigzag, as a Rice code whose size follows
 #                    the recent changes; 12 ones + 8 bits for the rare big ones.
 #   switch           number of ticks until the next change (Exp-Golomb code of order 2)
-# rp_pack() puts a header and the streams into rp_w. Header: format 2 (4 bits), program number
+# rp_pack() puts a header and the streams into rp_w. Header: format 3 (4 bits), program number
 # (16), seed (16), ticks (12), check number (3 x 12), number of channels (4), then per channel its
 # kind (2 bits: 0 steps, 1 switch) and the length of its stream (10); padded to whole numbers.
 # A big QR code (version 10, game/qr10.py) carries 167 numbers: seed % 1024,
