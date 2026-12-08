@@ -81,9 +81,11 @@ fn other_inputs_are_recorded_and_replayed() {
     let words: Vec<u32> = arr(&vm, "rp_w").iter().map(|w| *w as u32).collect();
     let used = arr(&vm, "rp_len")[5] as usize;
     let rec = decode_replay(&words[..used]);
-    assert_eq!((rec.format, rec.ticks, rec.words), (2, 120, used));
+    assert_eq!((rec.format, rec.ticks, rec.words), (3, 120, used));
     assert_eq!(rec.kinds, [0, 0, 1, 1, 0]);
-    assert_eq!((rec.seed, rec.check), (num(&vm, "rp_seed") as u32, num(&vm, "score").abs() as u32 % 1024));
+    let check = arr(&vm, "rp_check").iter().rev().fold(0u64, |sum, p| sum * 4096 + *p as u64);
+    assert_eq!((rec.seed, rec.check), (num(&vm, "rp_seed") as u32, check));
+    assert!(check > 1 << 24, "36 bits: {check}");
     assert!(num(&vm, "score") < 0.0, "this round's check number is negative: its sign is dropped");
     assert!(rec.moves == moves, "the decoded moves are the ones taken");
     eprintln!("recording: {used} numbers, per channel {:?}", rec.lens);
@@ -103,11 +105,11 @@ fn other_inputs_are_recorded_and_replayed() {
     let at = ev3_replay::Offsets::NAMES.map(off);
     let at = ev3_replay::Offsets::new(at[0], at[1], at[2], at[3], at[4]);
     let film = ev3_replay::replay(&c.bytes, &at, &rec.moves, 5, rec.seed, 1.0).unwrap();
-    assert_eq!((film.ticks(), film.check()), (120, rec.check));
+    assert_eq!((film.ticks(), film.check()), (120, rec.check as f64));
     // other moves or another seed: another round
     let mut other = rec.moves.clone();
     other[5 * 30] += 1.0;
-    assert_ne!(ev3_replay::replay(&c.bytes, &at, &other, 5, rec.seed, 1.0).unwrap().check(), rec.check);
-    assert_ne!(ev3_replay::replay(&c.bytes, &at, &rec.moves, 5, rec.seed + 1, 1.0).unwrap().check(), rec.check);
+    assert_ne!(ev3_replay::replay(&c.bytes, &at, &other, 5, rec.seed, 1.0).unwrap().check(), rec.check as f64);
+    assert_ne!(ev3_replay::replay(&c.bytes, &at, &rec.moves, 5, rec.seed + 1, 1.0).unwrap().check(), rec.check as f64);
     assert!(ev3_replay::replay(&c.bytes, &at, &rec.moves[1..], 5, rec.seed, 1.0).is_err());
 }

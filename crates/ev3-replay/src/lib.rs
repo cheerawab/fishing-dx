@@ -48,7 +48,7 @@ pub struct Film {
     frames: Vec<u8>,
     leds: Vec<u8>,
     tones: Vec<f64>,
-    check: u32,
+    check: f64,
     ticks: u32,
     round_end: f64,
 }
@@ -82,7 +82,7 @@ impl Film {
     }
 
     /// The program's check value at the end of the round (compare with the recording's).
-    pub fn check(&self) -> u32 {
+    pub fn check(&self) -> f64 {
         self.check
     }
 
@@ -121,7 +121,7 @@ pub fn replay(rbf: &[u8], at: &Offsets, moves: &[f32], channels: u32, seed: u32,
     if vm.global_f32(at.mode) != 1.0 || !vm.set_global_f32(at.seed, seed as f32) || !vm.set_array_f32(handle, moves) {
         return Err("this program cannot take a replay".into());
     }
-    let mut film = Film { frames: vec![], leds: vec![], tones: vec![], check: 0, ticks: 0, round_end: 0.0 };
+    let mut film = Film { frames: vec![], leds: vec![], tones: vec![], check: 0.0, ticks: 0, round_end: 0.0 };
     let mut end: Option<f64> = None;
     // generous limit: the round in real time plus the countdown, twice over
     let limit = BOOT + 2.0 * (ticks as f64 / 10.0 + 10.0) + tail;
@@ -143,7 +143,9 @@ pub fn replay(rbf: &[u8], at: &Offsets, moves: &[f32], channels: u32, seed: u32,
             return Err("the replay did not reach the end of the round".into());
         }
     }
-    film.check = vm.global_f32(at.check) as u32;
+    // three parts of 12 bits (an array of the program)
+    let parts = vm.array_f32(vm.global_i16(at.check)).ok_or("the program has no check number")?;
+    film.check = parts.iter().rev().fold(0.0, |sum, p| sum * 4096.0 + *p as f64);
     film.ticks = vm.global_f32(at.ticks) as u32;
     for s in vm.sound_log() {
         if s.kind == SoundEventKind::Tone && s.time >= BOOT {

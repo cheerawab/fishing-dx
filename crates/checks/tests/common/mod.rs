@@ -7,7 +7,8 @@ pub struct Recording {
     pub program: u32,
     pub seed: u32,
     pub ticks: usize,
-    pub check: u32,
+    /// 36 bits
+    pub check: u64,
     /// per channel: 0 = steps (a reel, a reading), 1 = switch
     pub kinds: Vec<u32>,
     /// per channel: numbers in its stream
@@ -47,7 +48,8 @@ impl Bits<'_> {
 
 pub fn decode_replay(words: &[u32]) -> Recording {
     let mut h = Bits { words, pos: 0 };
-    let (format, program, seed, ticks, check) = (h.bits(4), h.bits(16), h.bits(16), h.bits(12) as usize, h.bits(10));
+    let (format, program, seed, ticks) = (h.bits(4), h.bits(16), h.bits(16), h.bits(12) as usize);
+    let check = h.bits(12) as u64 + h.bits(12) as u64 * 4096 + h.bits(12) as u64 * 16_777_216;
     let channels = h.bits(4) as usize;
     let (mut kinds, mut lens) = (vec![], vec![]);
     for _ in 0..channels {

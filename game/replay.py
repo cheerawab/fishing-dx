@@ -38,10 +38,14 @@ def switch(expr):
     return ("switch", expr)
 
 
+# bits of the header before the channel list
+HEAD = 88
+
+
 def header_bits(n):
-    """format 4, program 16, seed 16, ticks 12, check 10, channels 4, then per channel
+    """format 4, program 16, seed 16, ticks 12, check 3 x 12, channels 4, then per channel
     kind 2 + stream length 10; padded to whole numbers of 10 bits."""
-    bits = 62 + 12 * n
+    bits = HEAD + 12 * n
     return bits + (-bits) % 10
 
 
@@ -64,7 +68,12 @@ def variables(channels):
         "var rp_prog = 0",
         "var rp_seed = 0",
         "var rp_n = 0",
-        "var rp_check = 0",
+        "# check number of the round, 36 bits in three parts: every move of every tick, the seed and",
+        "# the number rp_finish() gets are mixed into it (rp_c0..2 while the round runs)",
+        "var rp_check = [0, 0, 0]",
+        "var rp_c0 = 0",
+        "var rp_c1 = 0",
+        "var rp_c2 = 0",
         "var rp_pages = 0",
         "var rp_page = 0",
         "var rp_show = 0",
@@ -135,6 +144,7 @@ def rest_blocks(channels):
     ]
     if reels:
         o += ["    # only the turning from now on counts", "    rp_resync()"]
+    o += ["    rp_c0 = rp_seed % 4093", "    rp_c1 = floor(rp_seed / 16) % 4091", "    rp_c2 = 1"]
     o += ["    rp_n = 0", "    rp_pages = 0", "    tk = 0", "    tk_off = 0", "    tk_skip = 0", "    timer(1).reset()", ""]
     if reels:
         # must stand before rp_start in the file? calls go to blocks defined anywhere
@@ -168,7 +178,18 @@ def rest_blocks(channels):
             o += [f"        zc = floor({ch[1]} / {ch[2]}) - rp_o[{c}]", f"        rp_v[{c}] = min(max(zc - rp_x[{c}], -60), 60)", f"        rp_value({c}, rp_v[{c}])"]
     o += ["    else:", "        zc = 0", f"        repeat {n}:", f"            rp_v[zc] = rp_log[rp_n * {n} + zc]", "            zc = zc + 1"]
     o += [f"    rp_x[{c}] = rp_x[{c}] + rp_v[{c}]" for c, _ in steps]
+    o += ["    # the same moves give the same check number, on the brick and in the replay"]
+    o += [f"    rp_mix(rp_v[{c}] + 64)" for c in range(n)]
     o += ["    rp_n = rp_n + 1", ""]
+    o += [
+        "# mixes a whole number 0..4000 into the check number: three sums modulo three primes below",
+        "# 4096 (the products stay below 2^24, where the brick still counts exactly)",
+        "def rp_mix(x):",
+        "    rp_c0 = (rp_c0 * 3847 + x) % 4093",
+        "    rp_c1 = (rp_c1 * 2971 + x) % 4091",
+        "    rp_c2 = (rp_c2 * 1723 + x) % 4079",
+        "",
+    ]
     o += ["# after a pause: the clock goes on from here" + (", and what was turned meanwhile does not count" if reels else ""), "def rp_resync():"]
     o += [f"    rp_o[{c}] = floor({ch[1]} / {ch[2]}) - rp_x[{c}]" for c, ch in reels]
     o += ["    tk_off = timer(1) - tk * 0.1", ""]
@@ -177,7 +198,11 @@ def rest_blocks(channels):
         "# (from the scores, for example): the replay must come to the same one. Any number will",
         "# do; its whole part without the sign is used.",
         "def rp_finish(check):",
-        "    rp_check = floor(abs(check)) % 1024",
+        "    rp_mix(floor(abs(check)) % 4000)",
+        "    rp_mix(rp_n % 4000)",
+        "    rp_check[0] = rp_c0",
+        "    rp_check[1] = rp_c1",
+        "    rp_check[2] = rp_c2",
         "    if rp_mode == 0:",
         "        zc = 0",
         f"        repeat {n}:",
@@ -192,18 +217,20 @@ def rest_blocks(channels):
         f"    rp_acc[{n}] = 0",
         f"    rp_nb[{n}] = 0",
         f"    rp_len[{n}] = 0",
-        f"    rp_bits({n}, 2, 4)",
+        f"    rp_bits({n}, 3, 4)",
         f"    rp_bits({n}, floor(rp_prog / 256), 8)",
         f"    rp_bits({n}, rp_prog % 256, 8)",
         f"    rp_bits({n}, floor(rp_seed / 256), 8)",
         f"    rp_bits({n}, rp_seed % 256, 8)",
         f"    rp_bits({n}, rp_n, 12)",
-        f"    rp_bits({n}, rp_check, 10)",
+        f"    rp_bits({n}, rp_check[0], 12)",
+        f"    rp_bits({n}, rp_check[1], 12)",
+        f"    rp_bits({n}, rp_check[2], 12)",
         f"    rp_bits({n}, {n}, 4)",
     ]
     for c in range(n):
         o += [f"    rp_bits({n}, rp_kind[{c}], 2)", f"    rp_bits({n}, rp_len[{c}], 10)"]
-    pad = header_bits(n) - 62 - 12 * n
+    pad = header_bits(n) - HEAD - 12 * n
     if pad:
         o += [f"    rp_bits({n}, 0, {pad})"]
     for c in range(n):

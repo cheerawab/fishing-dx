@@ -57,6 +57,11 @@ impl Game {
         self.vm.global_f32(self.c.global(name).unwrap_or_else(|| panic!("no global {name}")).offset)
     }
 
+    /// The check number of the round: 36 bits in the three parts of `rp_check`.
+    fn check(&self) -> u64 {
+        self.arr("rp_check").iter().rev().fold(0, |sum, p| sum * 4096 + *p as u64)
+    }
+
     fn arr(&self, name: &str) -> Vec<f32> {
         let h = self.vm.global_i16(self.c.global(name).unwrap_or_else(|| panic!("no global {name}")).offset);
         self.vm.array_f32(h).unwrap_or_else(|| panic!("{name} is not a number array"))
@@ -64,7 +69,9 @@ impl Game {
 
     fn run(&mut self, t: f64) {
         while self.vm.time() < t {
-            let step = (self.vm.time() + 0.02).min(t).max(self.vm.time() + 1e-6);
+            // short steps: the moves of a tick (rp_v) are read right after the tick is counted,
+            // before the next tick writes its own
+            let step = (self.vm.time() + 0.004).min(t).max(self.vm.time() + 1e-6);
             let st = self.vm.run_until(step);
             assert!(!matches!(st, RunState::Error(_)), "VM error at {step}: {st:?}");
             let ticks = self.num("rp_n") as usize;
@@ -135,8 +142,8 @@ impl Game {
 
     /// What decides how the round goes on: scores, fish, shark, random numbers.
     fn state(&self) -> Vec<Vec<f32>> {
-        let mut out: Vec<Vec<f32>> = ["p_sc", "p_n", "p_d", "p_f", "f_st", "f_k", "f_x", "f_y", "f_v", "b_x", "b_y", "ev"].iter().map(|n| self.arr(n)).collect();
-        out.push(["rnd_x", "anim", "sh_st", "sh_x", "sh_y", "sh_t", "ev_n", "mult", "rp_n", "rp_check"].iter().map(|n| self.num(n)).collect());
+        let mut out: Vec<Vec<f32>> = ["p_sc", "p_n", "p_d", "p_f", "f_st", "f_k", "f_x", "f_y", "f_v", "b_x", "b_y", "ev", "rp_check"].iter().map(|n| self.arr(n)).collect();
+        out.push(["rnd_x", "anim", "sh_st", "sh_x", "sh_y", "sh_t", "ev_n", "mult", "rp_n"].iter().map(|n| self.num(n)).collect());
         out
     }
 
@@ -388,8 +395,12 @@ fn bots_play_a_round() {
     g.run(end + 4.0);
     assert!(g.run_while(4.0, |g| g.shows("上鍵：完整回放", 47, 104, 1)), "second hint\n{}", g.vm.lcd().to_ascii());
     assert!(g.run_while(4.0, |g| g.shows("中鍵再玩 下鍵回放", 37, 104, 1)), "hint\n{}", g.vm.lcd().to_ascii());
+    // (held for half a second: on this slow brick a picture of the result screen takes longer
+    // than a short tap, and the buttons are read once per picture)
     let at = g.vm.time();
-    g.press(BrickButton::Down, at);
+    g.vm.set_button(BrickButton::Down, true);
+    g.run(at + 0.5);
+    g.vm.set_button(BrickButton::Down, false);
     let (t0, i0) = (g.vm.time(), g.vm.instructions());
     while !g.shows("看回放", 131, 46, 1) && g.vm.time() < t0 + 60.0 {
         let t = g.vm.time() + 0.1;
@@ -397,7 +408,7 @@ fn bots_play_a_round() {
     }
     let (made_s, made_i) = (g.vm.time() - t0, g.vm.instructions() - i0);
     eprintln!("QR code after {made_s:.1} s (simulated), {made_i} instructions");
-    assert!(made_s < 15.0, "QR code took {made_s} s");
+    assert!(made_s < 15.0, "QR code took {made_s} s; choice {} qi {} qn {}\n{}", g.num("choice"), g.num("qi"), g.num("qn"), g.vm.lcd().to_ascii());
     // a QR reader finds the link in the picture ...
     let link = read_qr(g.vm.lcd(), 5).unwrap_or_else(|e| panic!("QR code not readable: {e}\n{}", g.vm.lcd().to_ascii()));
     // ... and it says what happened in the round
@@ -476,9 +487,11 @@ fn bots_play_a_round() {
     eprintln!("full replay: {} numbers = {} bytes on {pages} pages (numbers per channel: {:?})", rec.words, rec.words * 10 / 8, rec.lens);
     assert_eq!(rec.kinds, [0, 0, 1, 1], "two reels and two switches");
     assert_eq!(pages, rec.words.div_ceil(165));
-    assert_eq!((rec.format, rec.program, rec.seed, rec.ticks, rec.check), (2, g.num("rp_prog") as u32, g.num("rp_seed") as u32, 600, g.num("rp_check") as u32));
+    assert_eq!((rec.format, rec.program, rec.seed, rec.ticks, rec.check), (3, g.num("rp_prog") as u32, g.num("rp_seed") as u32, 600, g.check()));
+    assert!(rec.check > 1 << 24, "all three parts are in use: {}", rec.check);
     assert_eq!(rec.moves.len(), moves.len());
-    assert!(rec.moves == moves, "the decoded moves are the recorded ones");
+    let diff: Vec<(usize, usize, f32, f32)> = rec.moves.iter().zip(&moves).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (a, b))| (i / 4, i % 4, *a, *b)).take(12).collect();
+    assert!(rec.moves == moves, "the decoded moves are the recorded ones; first differences (tick, channel, decoded, seen): {diff:?}");
     assert!(moves.chunks(4).any(|m| m[0] != 0.0) && moves.chunks(4).any(|m| m[1] != 0.0) && moves.chunks(4).any(|m| m[2] == 1.0));
     // LEFT goes back a page, DOWN returns to the result screen
     let at = g.vm.time();
@@ -496,7 +509,7 @@ fn bots_play_a_round() {
     r.run(at + 1.0);
     assert!(r.state() == at_end, "the replay ends in the same state\n{:?}\n{at_end:?}", r.state());
     assert_eq!(r.num("frames"), 600.0, "the replay draws every tick");
-    assert_eq!(r.num("rp_check") as u32, rec.check);
+    assert_eq!(r.check(), rec.check);
     let at = r.vm.time();
     r.run(at + 4.5);
     assert_eq!((r.arr("p_sc"), r.arr("p_n")), (sc.clone(), n.clone()));
@@ -504,7 +517,7 @@ fn bots_play_a_round() {
     // the film the replay page shows: countdown, round, result; with the game's sounds
     let at = ev3_replay::Offsets::NAMES.map(|n| g.c.global(n).unwrap().offset);
     let film = ev3_replay::replay(&g.c.bytes, &ev3_replay::Offsets::new(at[0], at[1], at[2], at[3], at[4]), &rec.moves, rec.kinds.len() as u32, rec.seed, 6.0).unwrap();
-    assert_eq!((film.check(), film.ticks()), (rec.check, 600));
+    assert_eq!((film.check(), film.ticks()), (rec.check as f64, 600));
     assert!((film.round_end() - 62.1).abs() < 0.35, "countdown + round = {} s", film.round_end());
     assert_eq!(film.len(), ((film.round_end() + 6.0) * 10.0).round() as usize);
     assert_eq!(film.frames().len(), film.len() * ev3_replay::FRAME_BYTES);

@@ -4,6 +4,20 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## Check number of the full replay: 36 bits over every move (recording format 3)
+- Was 10 bits made from the end scores. Now three sums modulo 4093, 4091, 4079 (`rp_mix`,
+  products below 2^24 so the brick's 32-bit floats stay exact) over the seed, every channel
+  value of every tick, the game's end number and the tick count; kept in `rp_c0..2`, stored in
+  the array `rp_check`, 3 x 12 bits in the header. The page and `ev3-replay` compare all 36 bits
+  (`Film::check()` is an f64). Old pages (format 2) are refused.
+- Cost on the slow simulated brick: none measurable (529 of 600 pictures drawn, 520 before).
+- The owner had asked for a SHA-256 page; not built: the language has no bit operations and
+  only 24 exact bits, so it would take the brick a long time (not measured), need one more
+  page, and without a secret it would not stop forgery either. He chose the longer check.
+- Test changes: the simulator is stepped in 4 ms (the moves of a tick were sometimes read while
+  the next tick was writing its own), DOWN on the result screen is held 0.5 s (the buttons are
+  read once per picture there; on a slow brick a short tap can be missed - not changed in the game).
+
 ## Fish Duel DX: background tune and a settings screen
 - Tune: 32 notes played by the sound thread between jingles (volume 25, faster in the last 15 s,
   silent while paused). The final `else:` of the jingle chain became `elif cur == 13:`.

@@ -19,7 +19,12 @@ var rp_mode = 0
 var rp_prog = 0
 var rp_seed = 0
 var rp_n = 0
-var rp_check = 0
+# check number of the round, 36 bits in three parts: every move of every tick, the seed and
+# the number rp_finish() gets are mixed into it (rp_c0..2 while the round runs)
+var rp_check = [0, 0, 0]
+var rp_c0 = 0
+var rp_c1 = 0
+var rp_c2 = 0
 var rp_pages = 0
 var rp_page = 0
 var rp_show = 0
@@ -79,7 +84,7 @@ var zn = 0
 #                    the recent changes; 12 ones + 8 bits for the rare big ones.
 #   switch           number of ticks until the next change (Exp-Golomb code of order 2)
 # rp_pack() puts a header and the streams into rp_w. Header: format 2 (4 bits), program number
-# (16), seed (16), ticks (12), check value (10), number of channels (4), then per channel its
+# (16), seed (16), ticks (12), check number (3 x 12), number of channels (4), then per channel its
 # kind (2 bits: 0 steps, 1 switch) and the length of its stream (10); padded to whole numbers.
 # A big QR code (version 10, game/qr10.py) carries 167 numbers: seed % 1024,
 # page * 32 + pages - 1, and 165 numbers of rp_w.
@@ -208,6 +213,9 @@ def rp_start():
         zc = zc + 1
     # only the turning from now on counts
     rp_resync()
+    rp_c0 = rp_seed % 4093
+    rp_c1 = floor(rp_seed / 16) % 4091
+    rp_c2 = 1
     rp_n = 0
     rp_pages = 0
     tk = 0
@@ -265,7 +273,20 @@ def rp_sample():
     rp_x[0] = rp_x[0] + rp_v[0]
     rp_x[1] = rp_x[1] + rp_v[1]
     rp_x[4] = rp_x[4] + rp_v[4]
+    # the same moves give the same check number, on the brick and in the replay
+    rp_mix(rp_v[0] + 64)
+    rp_mix(rp_v[1] + 64)
+    rp_mix(rp_v[2] + 64)
+    rp_mix(rp_v[3] + 64)
+    rp_mix(rp_v[4] + 64)
     rp_n = rp_n + 1
+
+# mixes a whole number 0..4000 into the check number: three sums modulo three primes below
+# 4096 (the products stay below 2^24, where the brick still counts exactly)
+def rp_mix(x):
+    rp_c0 = (rp_c0 * 3847 + x) % 4093
+    rp_c1 = (rp_c1 * 2971 + x) % 4091
+    rp_c2 = (rp_c2 * 1723 + x) % 4079
 
 # after a pause: the clock goes on from here, and what was turned meanwhile does not count
 def rp_resync():
@@ -276,7 +297,11 @@ def rp_resync():
 # (from the scores, for example): the replay must come to the same one. Any number will
 # do; its whole part without the sign is used.
 def rp_finish(check):
-    rp_check = floor(abs(check)) % 1024
+    rp_mix(floor(abs(check)) % 4000)
+    rp_mix(rp_n % 4000)
+    rp_check[0] = rp_c0
+    rp_check[1] = rp_c1
+    rp_check[2] = rp_c2
     if rp_mode == 0:
         zc = 0
         repeat 5:
@@ -291,13 +316,15 @@ def rp_pack():
     rp_acc[5] = 0
     rp_nb[5] = 0
     rp_len[5] = 0
-    rp_bits(5, 2, 4)
+    rp_bits(5, 3, 4)
     rp_bits(5, floor(rp_prog / 256), 8)
     rp_bits(5, rp_prog % 256, 8)
     rp_bits(5, floor(rp_seed / 256), 8)
     rp_bits(5, rp_seed % 256, 8)
     rp_bits(5, rp_n, 12)
-    rp_bits(5, rp_check, 10)
+    rp_bits(5, rp_check[0], 12)
+    rp_bits(5, rp_check[1], 12)
+    rp_bits(5, rp_check[2], 12)
     rp_bits(5, 5, 4)
     rp_bits(5, rp_kind[0], 2)
     rp_bits(5, rp_len[0], 10)
@@ -309,7 +336,7 @@ def rp_pack():
     rp_bits(5, rp_len[3], 10)
     rp_bits(5, rp_kind[4], 2)
     rp_bits(5, rp_len[4], 10)
-    rp_bits(5, 0, 8)
+    rp_bits(5, 0, 2)
     zc = 0
     zn = rp_len[0]
     repeat zn:

@@ -181,11 +181,12 @@ export function decodeRecording(words) {
   try {
     const h = new Bits(words);
     const format = h.bits(4);
-    if (format !== 2) return { error: 'format' };
+    if (format !== 3) return { error: 'format' };
     const program = h.bits(16);
     const seed = h.bits(16);
     const ticks = h.bits(12);
-    const check = h.bits(10);
+    // 36 bits in three parts (a JavaScript number holds them exactly)
+    const check = h.bits(12) + h.bits(12) * 4096 + h.bits(12) * 16777216;
     const channels = h.bits(4);
     const kinds = [];
     const lens = [];
