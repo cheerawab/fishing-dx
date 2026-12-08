@@ -16,7 +16,7 @@
 # rp_pack() puts a header and the streams into rp_w. Header: format 3 (4 bits), program number
 # (16), seed (16), ticks (12), check number (3 x 12), number of channels (4), then per channel its
 # kind (2 bits: 0 steps, 1 switch) and the length of its stream (10); padded to whole numbers.
-# A big QR code (version 10, game/qr10.py) carries 167 numbers: seed % 1024,
+# A big QR code (version 10, game/qr10.py) carries 167 numbers: seed / 64 (whole part),
 # page * 32 + pages - 1, and 165 numbers of rp_w.
 
 # own random numbers (the same on the brick and in the replay): r = lo..hi
@@ -160,7 +160,7 @@ def make_qx(pg):
         if qi < 45:
             x_d[qi] = x_head[qi]
         qi = qi + 1
-    qx_pair(0, rp_seed % 1024)
+    qx_pair(0, floor(rp_seed / 64))
     qx_pair(1, pg * 32 + rp_pages - 1)
     qi = 0
     repeat 165:

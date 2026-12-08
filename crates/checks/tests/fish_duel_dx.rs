@@ -135,6 +135,20 @@ impl Game {
         assert!(self.vm.set_global_f32(off, v));
     }
 
+    /// One element of an array of the program.
+    fn poke(&mut self, name: &str, i: usize, v: f32) {
+        let mut a = self.arr(name);
+        a[i] = v;
+        self.set_arr(name, &a);
+    }
+
+    /// Something of `kind` in fish slot `slot`, swimming to the right from x at height y.
+    fn put(&mut self, slot: usize, kind: f32, x: f32, y: f32, speed: f32) {
+        for (name, v) in [("f_k", kind), ("f_x", x), ("f_y0", y), ("f_y", y), ("f_v", speed), ("f_ph", 0.0), ("f_st", 0.0)] {
+            self.poke(name, slot, v);
+        }
+    }
+
     fn set_arr(&mut self, name: &str, v: &[f32]) {
         let h = self.vm.global_i16(self.c.global(name).unwrap_or_else(|| panic!("no global {name}")).offset);
         assert!(self.vm.set_array_f32(h, v), "{name} is not a number array");
@@ -295,8 +309,8 @@ fn bots_play_a_round() {
     ];
     let start = g.vm.time();
     let (mut shark_seen, mut double_seen, mut hooked_seen) = (false, false, false);
-    let (mut gulp_seen, mut lost_seen) = (false, false);
-    let (mut go_seen, mut reel_seen) = (false, false);
+    let mut gulp_seen = false;
+    let mut go_seen = false;
     let mut pushes = g.vm.lcd_pushes();
     let mut last_ev = String::new();
     let mut paused = false;
@@ -339,7 +353,6 @@ fn bots_play_a_round() {
         }
         let (pop, popv) = (g.arr("p_pop"), g.arr("p_popv"));
         gulp_seen |= (0..2).any(|p| pop[p] > 0.0 && popv[p] == -1.0);
-        lost_seen |= (0..2).any(|p| pop[p] > 0.0 && popv[p] == 0.0);
         shark_seen |= g.num("sh_st") == 2.0;
         double_seen |= g.num("mult") == 2.0;
         hooked_seen |= g.arr("p_f").iter().any(|&f| f >= 0.0);
@@ -347,7 +360,6 @@ fn bots_play_a_round() {
         if g.vm.lcd_pushes() != pushes {
             pushes = g.vm.lcd_pushes();
             go_seen |= g.shows("開始！", 53, 55, 2);
-            reel_seen |= g.shows("收線！", 2, 12, 1) || g.shows("收線！", 140, 12, 1);
             let lcd = g.vm.lcd();
             assert!(lcd.pixel(60, 0) && lcd.pixel(120, 9), "score bar missing at t={t}\n{}", lcd.to_ascii());
             assert!(lcd.pixel(89, 26), "boat missing at t={t}\n{}", lcd.to_ascii());
@@ -355,16 +367,15 @@ fn bots_play_a_round() {
         }
     }
     assert!(paused, "the pause was tried");
+    eprintln!("round: scores {:?} fish {:?} events {} | ev (kind, player) {:?}", g.arr("p_sc"), g.arr("p_n"), g.num("ev_n"), g.arr("ev").iter().take(g.num("ev_n") as usize).map(|e| (*e as u32 / 2 % 12, *e as u32 % 2)).collect::<Vec<_>>());
     let sc = g.arr("p_sc");
     let n = g.arr("p_n");
     assert!(hooked_seen && n[0] >= 3.0, "P1 lands fish: scores {sc:?}, fish {n:?}");
     assert!(sc[0] > 0.0 && sc[1] >= 0.0);
     assert!(shark_seen, "the shark crossed");
     assert!(gulp_seen, "the shark ate a fish from a hook");
-    assert!(lost_seen, "a fish dragged its player to the bottom and got away");
     assert!(double_seen, "double points in the last seconds");
     assert!(go_seen, "開始！ shown at the start of the round");
-    assert!(reel_seen, "收線！ shown while a big fish pulls a player down");
     // 600 ticks of game logic in 60 seconds, although the slow brick left pictures out
     let took = g.vm.time() - start;
     assert_eq!(g.num("rp_n") as f64, round * 10.0);
@@ -413,28 +424,28 @@ fn bots_play_a_round() {
     let link = read_qr(g.vm.lcd(), 5).unwrap_or_else(|e| panic!("QR code not readable: {e}\n{}", g.vm.lcd().to_ascii()));
     // ... and it says what happened in the round
     let (ev, ev_n) = (g.arr("ev"), g.num("ev_n") as usize);
-    let mut pairs = vec![sc[0] as u32, sc[1] as u32, 45 + ev_n as u32];
+    let mut pairs = vec![sc[0] as u32, sc[1] as u32, 45 * 7 + ev_n as u32];
     pairs.extend((0..44).map(|i| if i < ev_n { ev[i] as u32 } else { 0 }));
     const B36: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let payload: String = pairs.iter().flat_map(|v| [B36[(v / 36) as usize] as char, B36[(v % 36) as usize] as char]).collect();
     assert_eq!(link, format!("https://cheerawab.github.io/fishing-dx/#{payload}"));
     // (the log holds 44 events; these bots stay below that, so nothing is cut off)
     assert!(ev_n > 8 && ev_n < 44, "{ev_n} events");
-    let (mut pts, mut fish, mut kinds) = ([0.0f32; 2], [0.0f32; 2], [0u32; 7]);
+    let (mut fish, mut kinds) = ([0.0f32; 2], [0u32; 12]);
     let mut last_step = 0;
     for e in &ev[..ev_n] {
         let e = *e as u32;
-        let (p, kind, step) = ((e % 2) as usize, (e / 2 % 7) as usize, e / 14);
-        assert!(step >= last_step && step < 92, "events are in time order");
+        let (p, kind, step) = ((e % 2) as usize, (e / 2 % 12) as usize, e / 24);
+        assert!(step >= last_step && step < 54 && kind <= 10, "events are in time order");
         last_step = step;
         kinds[kind] += 1;
         if kind < 4 {
-            pts[p] += [1.0, 2.0, 5.0, 8.0][kind] * if step >= 69 { 2.0 } else { 1.0 };
             fish[p] += 1.0;
         }
     }
-    assert_eq!((pts.to_vec(), fish.to_vec()), (sc.clone(), n.clone()), "the events add up to the scores");
-    assert!(kinds[4] > 0 && kinds[5] > 0 && kinds[6] > 0, "got away / eaten / shark are in the log: {kinds:?}");
+    // (the points of a catch depend on the streak and on a chest's double: checked while playing)
+    assert_eq!(fish.to_vec(), n.clone(), "the events add up to the fish that were landed");
+    assert!(kinds[5] > 0 && kinds[6] > 0, "eaten / shark are in the log: {kinds:?}");
     if let Some(dir) = &g.frames {
         std::fs::write(dir.join("qr.png"), g.vm.lcd().to_png(4)).unwrap();
         std::fs::write(dir.join("link.txt"), &link).unwrap();
@@ -470,7 +481,7 @@ fn bots_play_a_round() {
         let digit = |c: u8| (c as char).to_digit(36).unwrap();
         let nums: Vec<u32> = payload.as_bytes().chunks(2).map(|c| digit(c[0]) * 36 + digit(c[1])).collect();
         let total = (nums[1] % 32 + 1) as usize;
-        assert_eq!((nums[0], nums[1] / 32), (g.num("rp_seed") as u32 % 1024, page as u32), "page header");
+        assert_eq!((nums[0], nums[1] / 32), (g.num("rp_seed") as u32 / 64, page as u32), "page header");
         words.extend(&nums[2..]);
         links.push(text.clone());
         page += 1;
@@ -583,24 +594,25 @@ fn settings_change_the_round() {
     g.run(1.5);
     g.press(BrickButton::Right, 2.0);
     g.run(2.6);
-    assert!(g.shows("回合時間", 8, 22, 1) && g.shows("60 秒", 116, 22, 1), "settings screen\n{}", g.vm.lcd().to_ascii());
+    assert!(g.shows("回合時間", 8, 21, 1) && g.shows("鯊魚水母", 8, 89, 1) && g.shows("60 秒", 116, 21, 1), "settings screen\n{}", g.vm.lcd().to_ascii());
     // round time: LEFT = 30 s; tune off; shark off (jingles stay on)
     g.press(BrickButton::Left, 3.0);
-    g.press(BrickButton::Down, 3.5);
-    g.press(BrickButton::Right, 4.0);
-    g.press(BrickButton::Down, 4.5);
+    g.press(BrickButton::Down, 3.4);
+    g.press(BrickButton::Down, 3.8);
+    g.press(BrickButton::Right, 4.2);
+    g.press(BrickButton::Down, 4.6);
     g.press(BrickButton::Down, 5.0);
     g.press(BrickButton::Left, 5.5);
     g.run(6.0);
-    assert_eq!((g.num("o_len"), g.num("o_mus"), g.num("o_sfx"), g.num("o_shk"), g.num("o_row")), (2.0, 1.0, 0.0, 1.0, 3.0));
-    assert!(g.shows("無", 128, 82, 1), "shark: none\n{}", g.vm.lcd().to_ascii());
+    assert_eq!((g.num("o_len"), g.num("o_cpu"), g.num("o_mus"), g.num("o_sfx"), g.num("o_shk"), g.num("o_row")), (2.0, 0.0, 1.0, 0.0, 1.0, 4.0));
+    assert!(g.shows("無", 128, 89, 1) && g.shows("2 人", 118, 38, 1), "shark and jellyfish: none\n{}", g.vm.lcd().to_ascii());
     // CENTER goes back to the title and does not start the round
     g.press_center(6.5);
     g.run(8.0);
     assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("rp_n") == 0.0, "title again\n{}", g.vm.lcd().to_ascii());
     g.press_center(8.5);
     g.run(11.5);
-    assert_eq!((g.num("round_s"), g.num("rp_seed") as u32 % 32), (30.0, 2 + 4 + 16));
+    assert_eq!((g.num("round_s"), g.num("rp_seed") as u32 % 128), (30.0, 2 + 4 + 16));
     let mut bots = [
         Bot { p: 0, depth: 0.0, speed: 38.0, sloppy: 0.02, press_until: 0.0, drop_kind: None, dropping: false, bait: true },
         Bot { p: 1, depth: 0.0, speed: 40.0, sloppy: 0.03, press_until: 0.0, drop_kind: Some(2.0), dropping: false, bait: false },
@@ -612,7 +624,7 @@ fn settings_change_the_round() {
         for b in bots.iter_mut() {
             b.step(&mut g, 0.02);
         }
-        assert_eq!(g.num("sh_st"), 0.0, "no shark");
+        assert_eq!((g.num("sh_st"), g.num("j_st")), (0.0, 0.0), "no shark, no jellyfish");
     }
     assert_eq!(g.num("rp_n"), 300.0, "30 s of ticks");
     let end = g.vm.time();
@@ -631,7 +643,7 @@ fn settings_change_the_round() {
     let payload = link.strip_prefix("https://cheerawab.github.io/fishing-dx/#").expect("link");
     let digit = |c: u8| (c as char).to_digit(36).unwrap();
     let third = digit(payload.as_bytes()[4]) * 36 + digit(payload.as_bytes()[5]);
-    assert_eq!(third, 45 * 5 + g.num("ev_n") as u32);
+    assert_eq!(third, 45 * 11 + g.num("ev_n") as u32);
 
     // the replay: same seed, same moves -> same settings, same round
     let (seed, moves) = (g.num("rp_seed") as u32, g.moves.clone());
@@ -643,4 +655,211 @@ fn settings_change_the_round() {
     assert_eq!((r.num("round_s"), r.num("o_mus"), r.num("o_shk")), (30.0, 1.0, 1.0));
     assert!(r.state() == at_end, "the replay ends in the same state\n{:?}\n{at_end:?}", r.state());
     assert!(r.vm.sound_log().iter().all(|s| s.volume != 25));
+}
+
+/// Runs the round with the bots until `done` holds (at most `max` seconds).
+fn play(g: &mut Game, bots: &mut [Bot], max: f64, mut done: impl FnMut(&Game) -> bool) -> bool {
+    let end = g.vm.time() + max;
+    while g.vm.time() < end {
+        if done(g) {
+            return true;
+        }
+        let t = g.vm.time() + 0.02;
+        g.run(t);
+        for b in bots.iter_mut() {
+            b.step(g, 0.02);
+        }
+    }
+    done(g)
+}
+
+fn events(g: &Game) -> Vec<(u32, u32)> {
+    g.arr("ev").iter().take(g.num("ev_n") as usize).map(|e| (*e as u32 / 2 % 12, *e as u32 % 2)).collect()
+}
+
+/// What the water holds besides fish, one thing at a time (put there by the test): the streak,
+/// the boot, the chest, the jellyfish, a big fish that gets away.
+#[test]
+fn things_in_the_water() {
+    let mut g = Game::new();
+    g.run(1.5);
+    g.press_center(2.0);
+    assert!(g.run_while(6.0, |g| g.num("rp_n") > 3.0), "round started");
+    // an empty sea: no fish of its own, no shark, no jellyfish for now
+    let calm = |g: &mut Game| {
+        g.set_arr("f_st", &[-1.0; 4]);
+        g.set_arr("f_w", &[99.0; 4]);
+        g.set_num("sh_t", 99.0);
+        g.set_num("j_t", 99.0);
+    };
+    calm(&mut g);
+    let bot = |p| Bot { p, depth: 0.0, speed: 45.0, sloppy: 0.0, press_until: 0.0, drop_kind: None, dropping: false, bait: false };
+    let mut p1 = [bot(0)];
+
+    // three small fish in a row: 1, then 1 + 1, then 1 + 2 points
+    for (i, total) in [1.0, 3.0, 6.0].into_iter().enumerate() {
+        g.put(0, 0.0, 0.0, 60.0, 30.0);
+        assert!(play(&mut g, &mut p1, 8.0, |g| g.arr("p_n")[0] == i as f32 + 1.0), "fish {i} landed\n{}", g.vm.lcd().to_ascii());
+        assert_eq!((g.arr("p_sc")[0], g.arr("p_cb")[0]), (total, i as f32 + 1.0), "streak");
+        calm(&mut g);
+    }
+    // the marks of the streak are under the score bar
+    let at = g.vm.time();
+    g.run(at + 0.3);
+    assert!(g.vm.lcd().pixel(1, 11) && g.vm.lcd().pixel(11, 12) && !g.vm.lcd().pixel(175, 11), "three marks for P1, none for P2\n{}", g.vm.lcd().to_ascii());
+
+    // an old boot: 3 points and the streak are gone, it is not counted as a fish
+    g.put(0, 4.0, 0.0, 70.0, 30.0);
+    assert!(play(&mut g, &mut p1, 8.0, |g| g.arr("p_cb")[0] == 0.0), "boot landed\n{}", g.vm.lcd().to_ascii());
+    assert_eq!((g.arr("p_sc")[0], g.arr("p_n")[0], g.arr("p_popv")[0]), (3.0, 3.0, -2.0));
+    assert_eq!(events(&g).last(), Some(&(7, 0)));
+    calm(&mut g);
+
+    // the chest from the sea bed: 2 points, and one of its two gifts. P2 holds a fish meanwhile.
+    let mut tangled = false;
+    let mut doubled = false;
+    for round in 0..12 {
+        g.put(1, 1.0, 134.0, 60.0, 5.0);
+        g.poke("f_st", 1, 2.0);
+        g.poke("p_f", 1, 1.0);
+        let before = (g.arr("p_sc")[0], g.arr("p_cb")[0], g.arr("p_dbl")[0] > 0.2);
+        g.put(0, 5.0, 0.0, 105.0, 30.0);
+        let chests = events(&g).iter().filter(|e| e.0 >= 9).count();
+        assert!(play(&mut g, &mut p1, 10.0, |g| events(g).iter().filter(|e| e.0 >= 9).count() > chests), "chest {round} landed\n{}", g.vm.lcd().to_ascii());
+        let gain = (2.0 + before.1.min(3.0)) * if before.2 { 2.0 } else { 1.0 };
+        assert_eq!(g.arr("p_sc")[0], before.0 + gain, "chest {round}: points");
+        if events(&g).last() == Some(&(9, 0)) {
+            // P2's line is tangled: its fish is gone, no strike for 4 seconds
+            assert!(g.arr("p_stun")[1] > 3.5 && g.arr("p_f")[1] == -1.0 && g.arr("p_popv")[1] == -4.0, "tangled");
+            tangled = true;
+        } else {
+            assert_eq!(events(&g).last(), Some(&(10, 0)));
+            assert!(g.arr("p_dbl")[0] > 7.5 && g.arr("p_popv")[0] == -5.0, "double");
+            doubled = true;
+            // a small fish now counts double: (1 + streak) * 2
+            let before = (g.arr("p_sc")[0], g.arr("p_cb")[0], g.arr("p_n")[0]);
+            calm(&mut g);
+            g.put(0, 0.0, 20.0, 50.0, 30.0);
+            assert!(play(&mut g, &mut p1, 6.0, |g| g.arr("p_n")[0] > before.2), "fish after the chest");
+            assert_eq!(g.arr("p_sc")[0], before.0 + (1.0 + before.1.min(3.0)) * 2.0, "double points");
+            let at = g.vm.time();
+            g.run(at + 0.5);
+            assert!(g.texts().contains(&"x2".to_string()), "x2 shown in the bar");
+        }
+        calm(&mut g);
+        g.poke("p_dbl", 0, 0.0);
+        g.poke("p_stun", 1, 0.0);
+        if tangled && doubled {
+            break;
+        }
+    }
+    assert!(tangled && doubled, "both gifts of the chest came up");
+
+    // the jellyfish drifts from left to right at depth 60: P1's hook is below its top, P2's above
+    g.set_arr("p_f", &[-1.0, -1.0]);
+    g.set_arr("f_st", &[-1.0; 4]);
+    g.poke("p_cb", 0, 2.0);
+    let deg = g.vm.motor(1).degrees;
+    let d = g.arr("p_d")[0] as f64;
+    g.vm.set_motor_position(1, deg + (50.0 - d) * 3.0);
+    g.vm.hold_motor(1, true);
+    let at = g.vm.time();
+    g.run(at + 1.2);
+    assert!((g.arr("p_d")[0] - 50.0).abs() < 2.0 && g.arr("p_d")[1] < 5.0, "hooks {:?}", g.arr("p_d"));
+    for (name, v) in [("j_st", 1.0), ("j_d", 1.0), ("j_x", 10.0), ("j_y0", 60.0), ("j_y", 60.0)] {
+        g.set_num(name, v);
+    }
+    g.set_arr("j_hit", &[0.0, 0.0]);
+    assert!(g.run_while(4.0, |g| g.arr("j_hit")[0] == 1.0), "stung");
+    assert!(g.arr("p_stun")[0] > 1.5 && g.arr("p_cb")[0] == 0.0 && g.arr("p_popv")[0] == -3.0);
+    assert_eq!(events(&g).last(), Some(&(8, 0)));
+    assert!(g.run_while(1.0, |g| g.shows("麻痺", 4, 13 + (4.0 * g.arr("p_pop")[0]) as i32, 1)) || g.arr("p_pop")[0] > 0.0, "message");
+    assert!(g.run_while(9.0, |g| g.num("j_st") == 0.0), "the jellyfish leaves");
+    assert_eq!(g.arr("j_hit"), [1.0, 0.0], "P2's hook was above it");
+    g.set_num("j_t", 99.0);
+
+    // a big fish on a reel that is let go: it drags the hook down and gets away
+    let mut loose = [Bot { drop_kind: Some(2.0), ..bot(0) }];
+    g.poke("p_cb", 0, 1.0);
+    g.put(0, 2.0, 0.0, 90.0, 30.0);
+    let mut reel = false;
+    let lost = events(&g).iter().filter(|e| e.0 == 4).count();
+    assert!(
+        play(&mut g, &mut loose, 12.0, |g| {
+            reel |= g.shows("收線！", 2, 14, 1);
+            events(g).iter().filter(|e| e.0 == 4).count() > lost
+        }),
+        "the big fish got away\n{}",
+        g.vm.lcd().to_ascii()
+    );
+    assert!(reel, "收線！ was shown while it pulled");
+    assert_eq!((g.arr("p_cb")[0], g.arr("p_popv")[0], g.arr("p_f")[0]), (0.0, 0.0, -1.0));
+}
+
+/// One player against the brick (settings, 電腦 難): the brick catches fish as P2 without motor C,
+/// and the replay of that round comes to the same moves of the brick.
+#[test]
+fn the_brick_plays_p2() {
+    let mut g = Game::new();
+    g.run(1.5);
+    g.press(BrickButton::Right, 2.0);
+    g.press(BrickButton::Down, 2.5);
+    g.press(BrickButton::Right, 3.0);
+    g.press(BrickButton::Right, 3.5);
+    g.run(4.0);
+    assert!(g.shows("電腦 難", 108, 38, 1), "settings\n{}", g.vm.lcd().to_ascii());
+    g.press_center(4.2);
+    g.run(5.2);
+    assert!(g.texts().contains(&"P2:CPU".to_string()), "title says who P2 is");
+    g.press_center(5.5);
+    g.run(8.5);
+    assert_eq!((g.num("o_cpu"), g.num("rp_seed") as u32 % 128), (2.0, 64));
+    let mut p1 = [Bot { p: 0, depth: 0.0, speed: 38.0, sloppy: 0.02, press_until: 0.0, drop_kind: None, dropping: false, bait: false }];
+    let c0 = g.vm.motor(2).degrees;
+    assert!(play(&mut g, &mut p1, 70.0, |g| g.num("tleft") <= 0.0), "round over");
+    let (sc, n) = (g.arr("p_sc"), g.arr("p_n"));
+    eprintln!("against the brick: scores {sc:?}, fish {n:?}, events {:?}", events(&g));
+    assert!(n[0] >= 3.0 && n[1] >= 3.0, "both land fish: {n:?}");
+    assert_eq!(g.vm.motor(2).degrees, c0, "motor C is not driven");
+    let end = g.vm.time();
+    g.run(end + 1.0);
+    let at_end = g.state();
+    // what the recording holds of P2 is its unused motor and sensor: nothing. (The moves this
+    // test saw are the brick's own, written over them after the recorder took its sample.)
+    let seed = g.num("rp_seed") as u32;
+    let mut moves = g.moves.clone();
+    assert!(moves.chunks(4).any(|m| m[1] != 0.0) && moves.chunks(4).any(|m| m[3] == 1.0), "the brick moved its hook and struck");
+    for m in moves.chunks_mut(4) {
+        m[1] = 0.0;
+        m[3] = 0.0;
+    }
+    let mut r = Game::replaying(seed, &moves);
+    assert!(r.run_while(80.0, |r| r.num("rp_n") == 600.0), "the replay reaches the end of the round");
+    let at = r.vm.time();
+    r.run(at + 1.0);
+    assert!(r.state() == at_end, "the replay ends in the same state\n{:?}\n{at_end:?}", r.state());
+}
+
+/// For tuning (`cargo test -p fishing-dx-checks --test fish_duel_dx cpu_scores -- --ignored --nocapture`):
+/// what the brick scores alone, easy and hard, in a few rounds.
+#[test]
+#[ignore]
+fn cpu_scores() {
+    for level in [1, 2] {
+        for start in [5.0, 5.37, 5.81, 6.4] {
+            let mut g = Game::new();
+            g.run(1.5);
+            g.press(BrickButton::Right, 2.0);
+            g.press(BrickButton::Down, 2.5);
+            for i in 0..level {
+                g.press(BrickButton::Right, 3.0 + 0.4 * i as f64);
+            }
+            g.press_center(4.2);
+            g.press_center(start);
+            assert!(play(&mut g, &mut [], 75.0, |g| g.num("tleft") <= 0.0 && g.num("rp_n") > 0.0));
+            let ev = events(&g);
+            let count = |k: u32| ev.iter().filter(|e| e.0 == k && e.1 == 1).count();
+            eprintln!("level {level}: score {} fish {} | got away {} eaten {} boots {} stung {} chests {}", g.arr("p_sc")[1], g.arr("p_n")[1], count(4), count(5), count(7), count(8), count(9) + count(10));
+        }
+    }
 }

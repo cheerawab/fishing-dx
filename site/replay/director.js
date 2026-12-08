@@ -20,8 +20,22 @@ const RESULT = 6.0;
 export let TOTAL = TITLE + COUNT + ROUND + TIMEUP + RESULT;
 const T0 = TITLE + COUNT; // start of the round on the film
 
-const POINTS = [1, 2, 5, 8];
-const UP_SPEED = [46, 42, 32, 44]; // reeling a fish in, pixels per second
+// what can be on a hook: 0-3 fish (small, striped, big, golden), 4 old boot, 5 treasure chest
+const POINTS = [1, 2, 5, 8, -3, 2];
+const UP_SPEED = [46, 42, 32, 44, 50, 36]; // reeling it in, pixels per second
+const SWIM = [28, 18, 10, 50, 12, 14]; // slowest speed, and what chance adds to it
+const SWIM_MORE = [22, 14, 8, 20, 8, 6];
+const HIGHEST = [46, 56, 84, 92, 50, 104]; // where it swims: highest place, room below it
+const ROOM = [26, 34, 22, 14, 54, 3];
+// kinds of events (game/qr.py): 0-3 fish landed, then:
+const LOST = 4;
+const EATEN = 5;
+const SHARK = 6;
+const BOOT = 7;
+const STUNG = 8;
+const TANGLE = 9; // a chest was landed, the other player's line is tangled
+const DOUBLE = 10; // a chest was landed, double points for 8 seconds
+const JELLY_SPEED = 26;
 const DOWN_SPEED = 55;
 const HOOK_X = [44, 134];
 
@@ -41,16 +55,43 @@ export function decode(fragment) {
   const events = [];
   for (let i = 0; i < n; i++) {
     const e = v[3 + i];
-    const step = Math.floor(e / 14);
-    const kind = Math.floor(e / 2) % 7;
+    const step = Math.floor(e / (2 * LINK.kinds));
+    const kind = Math.floor(e / 2) % LINK.kinds;
     if (step >= LINK.timeSteps) return { error: 'time' };
+    if (kind > DOUBLE) return { error: 'kind' };
     events.push({ step, kind, p: e % 2, t: ((step + 0.5) / LINK.timeSteps) * ROUND });
   }
   return { scores: [v[0], v[1]], events, text: s, round: ROUND };
 }
 
-/** Points of a landed fish: double in the last 15 seconds. */
-export const pointsOf = (e) => POINTS[e.kind] * (((e.step + 0.5) / LINK.timeSteps) * ROUND >= ROUND - 15 ? 2 : 1);
+/**
+ * What every event did to its player's score, in the order of the events: a fish or a chest
+ * gets up to 3 points more for the streak (catches in a row), double while a chest's double
+ * lasts and double in the last 15 seconds; a boot costs 3. null for events without points.
+ * (Times are only known to a second or so: near a change the film can be off; the final scores
+ * come from the link itself.)
+ */
+export function pointsOfAll(events) {
+  const streak = [0, 0];
+  const double = [-1, -1];
+  return events.map((e) => {
+    const p = e.p;
+    if (e.kind === SHARK) return null;
+    if (e.kind === BOOT) {
+      streak[p] = 0;
+      return -3;
+    }
+    if (e.kind === LOST || e.kind === EATEN || e.kind === STUNG) {
+      streak[p] = 0;
+      return null;
+    }
+    const base = e.kind <= 3 ? POINTS[e.kind] : POINTS[5];
+    const points = (base + Math.min(streak[p], 3)) * (e.t < double[p] ? 2 : 1) * (e.t >= ROUND - 15 ? 2 : 1);
+    streak[p] += 1;
+    if (e.kind === DOUBLE) double[p] = e.t + 8;
+    return points;
+  });
+}
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -72,6 +113,9 @@ function hash(s) {
 /** When the shark's mouth is at player p's hook, counted from the start of its crossing. */
 const mouthDelay = (p, dir) => (HOOK_X[p] - 89 + 109 * dir) / (75 * dir);
 
+/** When the jellyfish is at player p's line, counted from the start of its drift. */
+const jellyDelay = (p, dir) => (HOOK_X[p] - 89 + 100 * dir) / (JELLY_SPEED * dir);
+
 /**
  * The script of the round: per player what its hook does ("attempts"), and the sharks.
  * attempt = { kind: 'catch' | 'lost' | 'gulp', k (fish kind), D (hook depth), tStrike, T,
@@ -79,9 +123,30 @@ const mouthDelay = (p, dir) => (HOOK_X[p] - 89 + 109 * dir) / (75 * dir);
  */
 export function plan(data) {
   const rnd = rng(hash(data.text) ^ 0x5eed);
-  const sharks = data.events.filter((e) => e.kind === 6).map((e) => ({ t: e.t, dir: e.p === 0 ? 1 : -1, y: 0, gulps: [] }));
+  const points = pointsOfAll(data.events);
+  const sharks = data.events.filter((e) => e.kind === SHARK).map((e) => ({ t: e.t, dir: e.p === 0 ? 1 : -1, y: 0, gulps: [] }));
+  // every sting belongs to a jellyfish: one drift can sting both players, 3.5 s apart
+  const jellies = [];
+  for (const e of data.events) {
+    if (e.kind !== STUNG) continue;
+    const last = jellies[jellies.length - 1];
+    if (last && last.stings.length === 1 && last.stings[0].p !== e.p && Math.abs(e.t - last.stings[0].t - 90 / JELLY_SPEED) < 1.8) {
+      // the same one drifts on from the first player's line to the second's
+      last.dir = last.stings[0].p === 0 ? 1 : -1;
+      last.t = last.stings[0].t - jellyDelay(last.stings[0].p, last.dir);
+      last.stings.push(e);
+      e.jelly = last;
+      e.at = last.t + jellyDelay(e.p, last.dir);
+      continue;
+    }
+    const dir = rnd() < 0.5 ? 1 : -1;
+    const j = { t: e.t - jellyDelay(e.p, dir), dir, y: 52 + Math.floor(rnd() * 44), stings: [e] };
+    e.jelly = j;
+    e.at = e.t;
+    jellies.push(j);
+  }
   // every "eaten" belongs to a shark crossing
-  const gulps = data.events.filter((e) => e.kind === 5);
+  const gulps = data.events.filter((e) => e.kind === EATEN);
   for (const g of gulps) {
     let best = null;
     for (const s of sharks) {
@@ -111,19 +176,30 @@ export function plan(data) {
     let free = 0; // the hook is free from here on
     let depth = 0;
     let slotFree = -T0; // the player's fish slot is empty from here on
-    for (const e of data.events) {
-      if (e.p !== p || e.kind === 6) continue;
+    for (let n = 0; n < data.events.length; n++) {
+      const e = data.events[n];
+      if (e.p !== p || e.kind === SHARK) continue;
       let a;
-      if (e.kind <= 3) {
-        const up = UP_SPEED[e.kind];
+      if (e.kind <= 3 || e.kind === BOOT || e.kind === TANGLE || e.kind === DOUBLE) {
+        // something is reeled in: a fish, a boot (kind 4 on the hook) or a chest (5)
+        const k = e.kind <= 3 ? e.kind : e.kind === BOOT ? 4 : 5;
+        const up = UP_SPEED[k];
         const T = Math.max(e.t, free + 0.45);
         const avail = T - free - 0.25;
-        let D = 10 + Math.floor(rnd() * 55);
+        // it was hooked where its kind swims, or higher when there was no time for that
+        let D = HIGHEST[k] - 40 + Math.floor(rnd() * (ROOM[k] + 1));
         while (D > 5 && Math.abs(D - depth) / DOWN_SPEED + D / up > avail) D -= 1;
-        a = { kind: 'catch', k: e.kind, D, tStrike: T - D / up, T, points: pointsOf(e) };
+        a = { kind: 'catch', k, D, tStrike: T - D / up, T, points: points[n], gift: e.kind === TANGLE ? 'tangle' : e.kind === DOUBLE ? 'double' : '' };
         free = T;
         depth = 0;
-      } else if (e.kind === 4) {
+      } else if (e.kind === STUNG) {
+        // the hook waits below the jellyfish's top when it drifts by
+        const T = Math.max(e.at, free + 0.5);
+        const D = Math.max(12, Math.min(72, e.jelly.y - 36 + Math.floor(rnd() * 12)));
+        a = { kind: 'sting', D, tStrike: T, T };
+        free = T + 2.0;
+        depth = D;
+      } else if (e.kind === LOST) {
         const T = Math.max(e.t, free + 2.0);
         let D = 44 + Math.floor(rnd() * 20);
         const room = T - 1.25 - free - 0.3;
@@ -139,9 +215,13 @@ export function plan(data) {
         free = T + 1.5;
         depth = D;
       }
+      if (a.kind === 'sting') {
+        attempts[p].push(a);
+        continue;
+      }
       // the fish comes in from a side and is at the hook at the moment of the strike
       let dir = rnd() < 0.5 ? 1 : -1;
-      let speed = ([28, 18, 10, 50][a.k] + rnd() * [22, 14, 8, 20][a.k]) * (a.tStrike > ROUND - 15 ? 1.2 : 1);
+      let speed = (SWIM[a.k] + rnd() * SWIM_MORE[a.k]) * (a.tStrike > ROUND - 15 ? 1.2 : 1);
       const dist = (d) => Math.abs(HOOK_X[p] - (89 - 115 * d));
       const room = a.tStrike - slotFree - 0.2;
       if (dist(dir) / speed > room && dist(-dir) < dist(dir)) dir = -dir;
@@ -151,7 +231,7 @@ export function plan(data) {
       attempts[p].push(a);
     }
   }
-  return { attempts, sharks };
+  return { attempts, sharks, jellies };
 }
 
 export class Replay {
@@ -183,6 +263,7 @@ export class Replay {
     this.next = [0, 0]; // index of each player's current attempt
     this.hooked = [false, false];
     this.sharkNo = 0;
+    this.jellyNo = 0;
     this.count = 0;
     const G = this.G;
     // the game's own random numbers (new fish): another sequence for another link
@@ -225,6 +306,9 @@ export class Replay {
       G.p_f[0] = G.p_f[1] = -1;
       for (let i = 0; i < 4; i++) if (G.f_st[i] === 1 || G.f_st[i] === 2) G.f_st[i] = -1;
       G.sh_st = 0;
+      G.j_st = 0;
+      G.p_cb[0] = G.p_cb[1] = 0;
+      G.p_dbl[0] = G.p_dbl[1] = 0;
       G.anim = 0;
       this.sfx(13);
     }
@@ -278,6 +362,7 @@ export class Replay {
     }
     for (let p = 0; p < 2; p++) this.player(p, tau, dt);
     this.shark(tau, dt);
+    this.jelly(tau, dt);
     let led = 0;
     if (G.p_f[0] >= 0 || G.p_f[1] >= 0) led = 3;
     if (G.mult === 2) led = 1;
@@ -295,7 +380,7 @@ export class Replay {
       G.f_y[p] = G.f_y0[p] + 3 * Math.sin((G.f_ph[p] * Math.PI) / 180);
       if (G.f_x[p] < -30 || G.f_x[p] > 208) G.f_st[p] = -1;
     }
-    if (!a || this.hooked[p] || tau < a.fish.from || tau >= ROUND) return;
+    if (!a || !a.fish || this.hooked[p] || tau < a.fish.from || tau >= ROUND) return;
     G.f_st[p] = 0;
     G.f_k[p] = a.k;
     G.f_v[p] = a.fish.dir * a.fish.speed;
@@ -309,10 +394,23 @@ export class Replay {
     G.p_stun[p] = Math.max(G.p_stun[p] - dt, 0);
     G.p_ring[p] = Math.max(G.p_ring[p] - dt, 0);
     G.p_pop[p] = Math.max(G.p_pop[p] - dt, 0);
+    G.p_dbl[p] = Math.max(G.p_dbl[p] - dt, 0);
     const a = this.plan.attempts[p][this.next[p]];
     if (!a) return;
     let d = G.p_d[p];
-    if (!this.hooked[p]) {
+    if (a.kind === 'sting') {
+      // the hook waits at its depth; the jellyfish drifts into the line
+      const lead = Math.abs(a.D - d) / DOWN_SPEED + 0.6;
+      if (tau >= a.T - lead) d += Math.max(-DOWN_SPEED * dt, Math.min(DOWN_SPEED * dt, a.D - d));
+      if (tau >= a.T) {
+        G.p_stun[p] = 2;
+        G.p_cb[p] = 0;
+        G.p_popv[p] = -3;
+        G.p_pop[p] = 1.2;
+        this.next[p] += 1;
+        this.sfx(6);
+      }
+    } else if (!this.hooked[p]) {
       // lower (or raise) the hook to where the fish will be
       const lead = Math.abs(a.D - d) / DOWN_SPEED + 0.35;
       if (tau >= a.tStrike - lead) {
@@ -332,13 +430,29 @@ export class Replay {
       d = a.D * Math.max(0, (a.T - tau) / Math.max(a.T - a.tStrike, 0.05));
       if (tau >= a.T) {
         d = 0;
-        G.p_sc[p] += a.points;
-        G.p_n[p] += 1;
-        G.p_popv[p] = a.points;
+        G.p_sc[p] = Math.max(G.p_sc[p] + a.points, 0);
         G.p_pop[p] = 1.2;
         G.f_st[p] = -1;
         this.release(p);
-        this.sfx(POINTS[a.k] >= 5 ? 5 : 4);
+        if (a.k === 4) {
+          // the boot
+          G.p_cb[p] = 0;
+          G.p_popv[p] = -2;
+          this.sfx(6);
+        } else {
+          G.p_cb[p] += 1;
+          G.p_popv[p] = a.points;
+          if (a.k <= 3) G.p_n[p] += 1;
+          if (a.gift === 'tangle') {
+            G.p_stun[1 - p] = 4;
+            G.p_popv[1 - p] = -4;
+            G.p_pop[1 - p] = 1.6;
+          } else if (a.gift === 'double') {
+            G.p_dbl[p] = 8;
+            G.p_popv[p] = -5;
+          }
+          this.sfx(a.k === 2 || a.k === 3 || a.k === 5 ? 5 : 4);
+        }
       }
     } else if (a.kind === 'lost') {
       d = Math.min(80, a.D + 28 * (tau - a.tStrike));
@@ -347,6 +461,7 @@ export class Replay {
         G.f_y0[p] = G.f_y[p];
         G.f_v[p] = -90 + 180 * p;
         G.p_stun[p] = 0.8;
+        G.p_cb[p] = 0;
         G.p_popv[p] = 0;
         G.p_pop[p] = 1.2;
         this.release(p);
@@ -371,6 +486,7 @@ export class Replay {
   eaten(p) {
     const G = this.G;
     G.p_stun[p] = 1.5;
+    G.p_cb[p] = 0;
     G.p_popv[p] = -1;
     G.p_pop[p] = 1.2;
     G.f_st[p] = -1;
@@ -412,6 +528,29 @@ export class Replay {
     if (G.sh_x < -40 || G.sh_x > 218) {
       G.sh_st = 0;
       this.sharkNo += 1;
+    }
+  }
+
+  /** The jellyfish drifts across when the link says that it stung somebody. */
+  jelly(tau, dt) {
+    const G = this.G;
+    const j = this.plan.jellies[this.jellyNo];
+    if (G.j_st === 0) {
+      if (j && tau >= j.t) {
+        G.j_st = 1;
+        G.j_d = j.dir;
+        G.j_y0 = j.y;
+        // (late when the one before was still on its way: it starts where it should be by now)
+        G.j_x = 89 - 100 * j.dir + JELLY_SPEED * j.dir * (tau - j.t);
+      }
+      return;
+    }
+    G.j_x += JELLY_SPEED * G.j_d * dt;
+    const w = (((G.anim * 60) % 360) / 180) - 1;
+    G.j_y = G.j_y0 - 24 * w * (1 - Math.abs(w));
+    if (G.j_x < -12 || G.j_x > 190) {
+      G.j_st = 0;
+      this.jellyNo += 1;
     }
   }
 

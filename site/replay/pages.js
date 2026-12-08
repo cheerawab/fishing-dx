@@ -3,7 +3,7 @@
 // Small code (94 characters after the #): scores and events of a round, see director.js.
 // Big code (334 characters): one page of a full replay, the recorded moves of a round. The
 // characters are 167 numbers (two base-36 digits each):
-//   number 0     seed % 1024 (the same on all pages of one recording)
+//   number 0     whole part of seed / 64 (the same on all pages of one recording)
 //   number 1     page * 32 + pages - 1
 //   number 2...  165 numbers of 10 bits: the recording, see game/replay.ev3s.in
 // The recording says itself how many channels (inputs) it has and of which kind, so nothing

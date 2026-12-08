@@ -4,6 +4,30 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## More to the game: streak, depth, boot, jellyfish, chest, the brick as P2
+- Kinds on a hook are now 0-3 fish, 4 boot, 5 chest (`k_*` arrays have 6 entries, `k_y0`/`k_yr`
+  say where each kind swims: small near the surface, big and golden deep, the chest on the bed).
+- Streak `p_cb`: a catch gets `min(streak, 3)` more points; reset by got away / eaten / boot /
+  sting. Chest: `rnd` picks tangle (other player: `drop_fish`, 4 s without strike) or double
+  (`p_dbl` 8 s). Jellyfish (`jelly_step`, with the shark setting): stings a line whose hook is
+  below its top. Marks of the streak under the bar; the bar shows x2 / x4 per player.
+- `cpu()` (setting 玩家: 2 人 / 電腦 易 / 電腦 難, 2 more bits in the seed, now 7): writes
+  `rp_v[1]`, `rp_v[3]` after `rp_sample()` in normal and in replay mode, so nothing about it is
+  recorded and the recorder did not change; motor C is not driven. Alone in the sea it scores
+  about 6-47 (easy) and 53-93 (hard) in 60 s (`cpu_scores`, ignored test). Not tried against people.
+- Page id of the big QR codes is `seed / 64` (the low bits are settings now).
+- Small QR code: 12 kinds x 54 time steps (1.1 s; was 7 x 92), format 7 / 9 / 11; new kinds 7 boot,
+  8 stung, 9 chest + tangle, 10 chest + double. `director.js`: `pointsOfAll` (streak, double),
+  boots and chests are reeled in like fish, a jellyfish drifts by for every sting (two stings
+  that fit are one jellyfish), a tangled player only shows the message (if the link has it
+  land something meanwhile, the film shows that too).
+- Tests: `things_in_the_water` puts each thing at the hook and checks points and effects,
+  `the_brick_plays_p2` plays and replays a round against the brick; the web test has a made-up
+  link with every kind.
+- Slow simulated brick: 508 of 600 pictures (520-529 before). 1,794 blocks, .rbf 52 KB.
+- Open: balance (a perfect bot reaches 88 with streaks), the hard brick may be too strong,
+  whether people notice the jellyfish in time on the real LCD.
+
 ## Check number of the full replay: 36 bits over every move (recording format 3)
 - Was 10 bits made from the end scores. Now three sums modulo 4093, 4091, 4079 (`rp_mix`,
   products below 2^24 so the brick's 32-bit floats stay exact) over the seed, every channel

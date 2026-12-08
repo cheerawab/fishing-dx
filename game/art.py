@@ -189,6 +189,48 @@ TTT....#######...
 TT.......###.....
 """
 
+# Things that are not fish. They do not turn (drawn with d = 1).
+JUNK = """
+...######......
+...#oooo#......
+...#oooo#......
+...#oooo#......
+...#oooo#......
+..##oooo###....
+.##ooooooo###..
+##oooooooooo##.
+#ooooooooooooo#
+###############
+.#############.
+"""
+
+CHEST = """
+..###########..
+.#ooooooooooo#.
+#ooooooooooooo#
+###############
+#oooooo#oooooo#
+#ooooo###ooooo#
+#oooooo#oooooo#
+#ooooooooooooo#
+###############
+"""
+
+# Jellyfish: the tentacles (T) move like a tail.
+JELLY = """
+....#####....
+..##ooooo##..
+.#ooooooooo#.
+#ooooooooooo#
+#ooeoooooeoo#
+#ooooooooooo#
+.###########.
+.T..T..T..T..
+.T..T..T..T..
+T...T..T...T.
+T..T....T..T.
+"""
+
 SHARK = """
 ......................##......................
 .....................###......................

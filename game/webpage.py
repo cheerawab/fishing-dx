@@ -240,6 +240,7 @@ def data_js(src):
         "pairs": qr.PAIRS,
         "events": qr.EVENTS,
         "timeSteps": qr.TIME_STEPS,
+        "kinds": qr.KINDS,
         "format": qr.FORMAT,
     }
     parts = [

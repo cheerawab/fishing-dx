@@ -13,12 +13,14 @@ export function makeGame(screen, env) {
     f_v: [0, 0, 0, 0],
     f_ph: [0, 0, 0, 0],
     f_w: [0, 0, 0, 0],
-    k_hw: [6, 10, 16, 9],
-    k_hh: [3, 6, 8, 5],
-    k_pt: [1, 2, 5, 8],
-    k_pw: [10, 16, 26, 18],
-    k_v0: [28, 18, 10, 50],
-    k_vr: [22, 14, 8, 20],
+    k_hw: [6, 10, 16, 9, 7, 7],
+    k_hh: [3, 6, 8, 5, 5, 4],
+    k_pt: [1, 2, 5, 8, -3, 2],
+    k_pw: [10, 16, 26, 18, 4, 20],
+    k_v0: [28, 18, 10, 50, 12, 14],
+    k_vr: [22, 14, 8, 20, 8, 6],
+    k_y0: [46, 56, 84, 92, 50, 104],
+    k_yr: [26, 34, 22, 14, 54, 3],
     p_tch: [0, 0],
     p_prev: [1, 1],
     p_d: [0, 0],
@@ -32,6 +34,8 @@ export function makeGame(screen, env) {
     p_popv: [0, 0],
     p_esc: [0, 0],
     p_pw: [0, 0],
+    p_cb: [0, 0],
+    p_dbl: [0, 0],
     pwb: 0,
     pwc: 0,
     b_x: [20, 60, 95, 130, 160],
@@ -41,6 +45,20 @@ export function makeGame(screen, env) {
     sh_x: 0,
     sh_y: 70,
     sh_d: 1,
+    j_st: 0,
+    j_t: 8,
+    j_x: 0,
+    j_y: 70,
+    j_y0: 70,
+    j_d: 1,
+    j_hit: [0, 0],
+    c_t: 30,
+    c_k: -1,
+    c_a: 0,
+    c_b: 0,
+    c_i: 0,
+    c_r: 0,
+    c_p: 0,
     now: 0,
     last: 0,
     dt: 0,
@@ -61,7 +79,7 @@ export function makeGame(screen, env) {
     tk_skip: 0,
     rnd_x: 1,
     rp_mode: 0,
-    rp_prog: 27444,
+    rp_prog: 13571,
     rp_seed: 0,
     rp_n: 0,
     rp_check: [0, 0, 0],
@@ -114,6 +132,7 @@ export function makeGame(screen, env) {
     o_mus: 0,
     o_sfx: 0,
     o_shk: 0,
+    o_cpu: 0,
     o_row: 0,
     o_go: 0,
     o_y: 0,
@@ -139,6 +158,7 @@ export function makeGame(screen, env) {
     qs: 0,
     qled: 0,
     qpress: false,
+    qz: 0,
     smx: 0,
     sst: 0,
     sx: 0,
@@ -297,6 +317,89 @@ export function makeGame(screen, env) {
     hw(-2, 6, 1);
     hw(0, 4, 2);
     hl(5, 5, -1);
+  }
+  function junk(x, y, d) {
+    G.sx = x;
+    G.sy = y;
+    G.sd = d;
+    hl(-4, 1, -5);
+    hl(-4, 1, -4);
+    hl(-4, 1, -3);
+    hl(-4, 1, -2);
+    hl(-4, 1, -1);
+    hl(-5, 3, 0);
+    hl(-6, 5, 1);
+    hl(-7, 6, 2);
+    hl(-7, 7, 3);
+    hl(-7, 7, 4);
+    hl(-6, 6, 5);
+    hw(-3, 0, -4);
+    hw(-3, 0, -3);
+    hw(-3, 0, -2);
+    hw(-3, 0, -1);
+    hw(-3, 0, 0);
+    hw(-4, 2, 1);
+    hw(-5, 4, 2);
+    hw(-6, 6, 3);
+  }
+  function chest(x, y, d) {
+    G.sx = x;
+    G.sy = y;
+    G.sd = d;
+    hl(-5, 5, -4);
+    hl(-6, 6, -3);
+    hl(-7, 7, -2);
+    hl(-7, 7, -1);
+    hl(-7, 7, 0);
+    hl(-7, 7, 1);
+    hl(-7, 7, 2);
+    hl(-7, 7, 3);
+    hl(-7, 7, 4);
+    hw(-5, 5, -3);
+    hw(-6, 6, -2);
+    hw(-6, -1, 0);
+    hw(1, 6, 0);
+    hw(-6, -2, 1);
+    hw(2, 6, 1);
+    hw(-6, -1, 2);
+    hw(1, 6, 2);
+    hw(-6, 6, 3);
+  }
+  function jelly(x, y, d, w) {
+    G.sx = x;
+    G.sy = y;
+    G.sd = d;
+    G.sw = w;
+    hl(-2, 2, -5);
+    hl(-4, 4, -4);
+    hl(-5, 5, -3);
+    hl(-6, 6, -2);
+    hl(-6, 6, -1);
+    hl(-6, 6, 0);
+    hl(-5, 5, 1);
+    tl(-5, -5, 2);
+    tl(-2, -2, 2);
+    tl(1, 1, 2);
+    tl(4, 4, 2);
+    tl(-5, -5, 3);
+    tl(-2, -2, 3);
+    tl(1, 1, 3);
+    tl(4, 4, 3);
+    tl(-6, -6, 4);
+    tl(-2, -2, 4);
+    tl(1, 1, 4);
+    tl(5, 5, 4);
+    tl(-6, -6, 5);
+    tl(-3, -3, 5);
+    tl(2, 2, 5);
+    tl(5, 5, 5);
+    hw(-2, 2, -4);
+    hw(-4, 4, -3);
+    hw(-5, 5, -2);
+    hw(-5, 5, -1);
+    hw(-5, 5, 0);
+    hl(-3, -3, -1);
+    hl(3, 3, -1);
   }
   function shark(x, y, d, w) {
     G.sx = x;
@@ -537,21 +640,27 @@ export function makeGame(screen, env) {
   }
   function log_ev(kind, p) {
     if (G.ev_n < 44) {
-        G.ev[G.ev_n] = (Math.min(Math.max(Math.floor((G.round_s - G.tleft) / G.round_s * 92), 0), 91) * 7 + kind) * 2 + p;
+        G.ev[G.ev_n] = (Math.min(Math.max(Math.floor((G.round_s - G.tleft) / G.round_s * 54), 0), 53) * 12 + kind) * 2 + p;
         G.ev_n = G.ev_n + 1;
     }
   }
   function spawn(i) {
     rnd(0, 99);
     G.gk = 0;
-    if (G.r >= 40) {
+    if (G.r >= 34) {
         G.gk = 1;
     }
-    if (G.r >= 75) {
+    if (G.r >= 62) {
         G.gk = 2;
     }
-    if (G.r >= 92) {
+    if (G.r >= 76) {
         G.gk = 3;
+    }
+    if (G.r >= 84) {
+        G.gk = 4;
+    }
+    if (G.r >= 96) {
+        G.gk = 5;
     }
     rnd(0, 1);
     G.gd = 1 - 2 * G.r;
@@ -559,8 +668,8 @@ export function makeGame(screen, env) {
     G.f_x[i] = 89 - 115 * G.gd;
     rnd(0, G.k_vr[G.gk]);
     G.f_v[i] = (G.k_v0[G.gk] + G.r) * G.gd;
-    rnd(0, 58);
-    G.f_y0[i] = 48 + G.r;
+    rnd(0, G.k_yr[G.gk]);
+    G.f_y0[i] = G.k_y0[G.gk] + G.r;
     G.f_y[i] = G.f_y0[i];
     rnd(0, 359);
     G.f_ph[i] = G.r;
@@ -626,6 +735,9 @@ export function makeGame(screen, env) {
         G.p_esc[G.n1] = 0;
         G.p_pw[G.n1] = 0;
         G.p_prev[G.n1] = 1;
+        G.p_cb[G.n1] = 0;
+        G.p_dbl[G.n1] = 0;
+        G.j_hit[G.n1] = 0;
         G.n1 = G.n1 + 1;
     }
     G.n1 = 0;
@@ -638,6 +750,12 @@ export function makeGame(screen, env) {
     G.sh_st = 0;
     rnd(0, 6);
     G.sh_t = 10 + G.r;
+    G.j_st = 0;
+    rnd(0, 8);
+    G.j_t = 7 + G.r;
+    G.c_t = 30;
+    G.c_r = 0;
+    G.c_p = 0;
     G.mult = 1;
     G.pwb = 0;
     G.pwc = 0;
@@ -664,6 +782,16 @@ export function makeGame(screen, env) {
     G.ev_n = 0;
     G.tleft = G.round_s;
   }
+  function drop_fish(p) {
+    G.qz = G.p_f[p];
+    if (G.qz >= 0) {
+        G.f_st[G.qz] = 3;
+        G.f_y0[G.qz] = G.f_y[G.qz];
+        G.f_v[G.qz] = -90 + 180 * p;
+        G.p_f[p] = -1;
+        G.p_pw[p] = 0;
+    }
+  }
   function player(p) {
     G.qx = 44 + 90 * p;
     G.qd = Math.min(Math.max(G.p_d[p] + G.rp_v[p], 0), 80);
@@ -673,6 +801,7 @@ export function makeGame(screen, env) {
     G.p_cool[p] = Math.max(G.p_cool[p] - G.dt, 0);
     G.p_ring[p] = Math.max(G.p_ring[p] - G.dt, 0);
     G.p_pop[p] = Math.max(G.p_pop[p] - G.dt, 0);
+    G.p_dbl[p] = Math.max(G.p_dbl[p] - G.dt, 0);
     G.qpress = G.p_tch[p] === 1 && G.p_prev[p] === 0;
     G.p_prev[p] = G.p_tch[p];
     G.qj = G.p_f[p];
@@ -718,20 +847,52 @@ export function makeGame(screen, env) {
             G.p_esc[p] = 0;
         }
         if (G.qd <= 3) {
-            G.qpts = G.k_pt[G.qk] * G.mult;
-            G.p_sc[p] = G.p_sc[p] + G.qpts;
-            G.p_n[p] = G.p_n[p] + 1;
-            G.p_popv[p] = G.qpts;
             G.p_pop[p] = 1.2;
             G.f_st[G.qj] = -1;
             rnd(0, 12);
             G.f_w[G.qj] = 0.4 + G.r / 10;
             G.p_f[p] = -1;
             G.qpw = 0;
-            log_ev(G.qk, p);
-            G.sfx = 4;
-            if (G.k_pt[G.qk] >= 5) {
-                G.sfx = 5;
+            if (G.qk === 4) {
+                G.p_sc[p] = Math.max(G.p_sc[p] - 3, 0);
+                G.p_cb[p] = 0;
+                G.p_popv[p] = -2;
+                log_ev(7, p);
+                G.sfx = 6;
+            }
+            else {
+                G.qpts = G.k_pt[G.qk] + Math.min(G.p_cb[p], 3);
+                if (G.p_dbl[p] > 0) {
+                    G.qpts = G.qpts * 2;
+                }
+                G.qpts = G.qpts * G.mult;
+                G.p_cb[p] = G.p_cb[p] + 1;
+                G.p_sc[p] = G.p_sc[p] + G.qpts;
+                G.p_popv[p] = G.qpts;
+                G.sfx = 4;
+                if (G.qk === 2 || G.qk === 3) {
+                    G.sfx = 5;
+                }
+                if (G.qk === 5) {
+                    rnd(0, 1);
+                    if (G.r === 0) {
+                        drop_fish(1 - p);
+                        G.p_stun[1 - p] = 4;
+                        G.p_popv[1 - p] = -4;
+                        G.p_pop[1 - p] = 1.6;
+                        log_ev(9, p);
+                    }
+                    else {
+                        G.p_dbl[p] = 8;
+                        G.p_popv[p] = -5;
+                        log_ev(10, p);
+                    }
+                    G.sfx = 5;
+                }
+                else {
+                    G.p_n[p] = G.p_n[p] + 1;
+                    log_ev(G.qk, p);
+                }
             }
         }
         else if (G.p_esc[p] > 1.2) {
@@ -740,6 +901,7 @@ export function makeGame(screen, env) {
             G.f_v[G.qj] = -90 + 180 * p;
             G.p_f[p] = -1;
             G.p_stun[p] = 0.8;
+            G.p_cb[p] = 0;
             G.p_popv[p] = 0;
             G.p_pop[p] = 1.2;
             G.qpw = 0;
@@ -780,6 +942,7 @@ export function makeGame(screen, env) {
                     G.sst = G.f_st[G.n3];
                     if (G.sst === 1 || G.sst === 2) {
                         G.p_f[G.sst - 1] = -1;
+                        G.p_cb[G.sst - 1] = 0;
                         G.p_stun[G.sst - 1] = 1.5;
                         G.p_popv[G.sst - 1] = -1;
                         G.p_pop[G.sst - 1] = 1.2;
@@ -799,6 +962,92 @@ export function makeGame(screen, env) {
             G.sh_t = 11 + G.r;
         }
     }
+  }
+  function jelly_step() {
+    if (G.j_st === 0) {
+        G.j_t = G.j_t - G.dt;
+        if (G.j_t <= 0 && G.tleft > 8) {
+            G.j_st = 1;
+            rnd(0, 1);
+            G.j_d = 1 - 2 * G.r;
+            G.j_x = 89 - 100 * G.j_d;
+            rnd(0, 50);
+            G.j_y0 = 50 + G.r;
+            G.j_y = G.j_y0;
+            G.j_hit[0] = 0;
+            G.j_hit[1] = 0;
+        }
+    }
+    else {
+        G.j_x = G.j_x + 26 * G.j_d * G.dt;
+        G.gw = G.anim * 60 % 360 / 180 - 1;
+        G.j_y = G.j_y0 - 24 * G.gw * (1 - Math.abs(G.gw));
+        G.n3 = 0;
+        for (let n_ = 2; n_ > 0; n_--) {
+            if (G.j_hit[G.n3] === 0 && Math.abs(44 + 90 * G.n3 - G.j_x) < 8 && 43 + G.p_d[G.n3] > G.j_y - 6) {
+                G.j_hit[G.n3] = 1;
+                drop_fish(G.n3);
+                G.p_stun[G.n3] = 2;
+                G.p_cb[G.n3] = 0;
+                G.p_popv[G.n3] = -3;
+                G.p_pop[G.n3] = 1.2;
+                log_ev(8, G.n3);
+                G.sfx = 6;
+            }
+            G.n3 = G.n3 + 1;
+        }
+        if (G.j_x < -12 || G.j_x > 190) {
+            G.j_st = 0;
+            rnd(0, 10);
+            G.j_t = 13 + G.r;
+        }
+    }
+  }
+  function cpu() {
+    G.rp_v[3] = 0;
+    if (G.p_f[1] >= 0) {
+        G.c_a = 5 - G.k_pw[G.f_k[G.p_f[1]]] / 8;
+        if ((G.anim + 1) % 1.4 < 0.4) {
+            G.c_a = G.c_a / 3;
+        }
+        if (G.o_cpu === 1) {
+            G.c_a = G.c_a * 0.55;
+        }
+        G.c_r = G.c_r + G.c_a;
+        G.rp_v[1] = 0 - Math.floor(G.c_r);
+        G.c_r = G.c_r - Math.floor(G.c_r);
+    }
+    else {
+        G.c_k = -1;
+        G.c_b = 0;
+        G.c_i = 0;
+        for (let n_ = 4; n_ > 0; n_--) {
+            if (G.f_st[G.c_i] === 0 && G.f_k[G.c_i] !== 4) {
+                G.c_a = (134 - G.f_x[G.c_i]) / G.f_v[G.c_i];
+                if (G.c_a > -0.1 && G.c_a < 2.5 && Math.abs(G.k_pt[G.f_k[G.c_i]] + 4 * Math.floor(G.f_k[G.c_i] / 5)) > G.c_b) {
+                    G.c_b = Math.abs(G.k_pt[G.f_k[G.c_i]] + 4 * Math.floor(G.f_k[G.c_i] / 5));
+                    G.c_k = G.c_i;
+                }
+            }
+            G.c_i = G.c_i + 1;
+        }
+        G.c_t = 30;
+        if (G.c_k >= 0) {
+            G.c_t = Math.min(Math.max(G.f_y0[G.c_k] - 40, 0), 80);
+            if (Math.abs(G.f_x[G.c_k] - 134) <= G.k_hw[G.f_k[G.c_k]] && Math.abs(G.f_y[G.c_k] - 40 - G.p_d[1]) <= G.k_hh[G.f_k[G.c_k]] + 3) {
+                rnd(0, 9);
+                if (G.c_p === 0 && G.r < 8 * G.o_cpu - 6) {
+                    G.rp_v[3] = 1;
+                }
+            }
+        }
+        if (G.j_st === 1 && Math.abs(134 - G.j_x) < 14 + 12 * G.o_cpu) {
+            G.c_t = Math.min(G.c_t, Math.max(G.j_y - 56, 0));
+        }
+        G.c_a = G.c_t - G.p_d[1];
+        G.rp_v[1] = Math.min(Math.max(Math.floor(G.c_a + 0.5), 1 - 3 * G.o_cpu), 3 * G.o_cpu - 1);
+    }
+    G.c_p = G.rp_v[3];
   }
   function fish(i) {
     if (G.f_st[i] >= 0) {
@@ -821,7 +1070,7 @@ export function makeGame(screen, env) {
         else if (G.gk === 2) {
             fish_l(G.gx, G.gy, G.gd, G.wag);
         }
-        else {
+        else if (G.gk === 3) {
             fish_g(G.gx, G.gy, G.gd, G.wag);
             if (G.wag > 0) {
                 screen.line(G.gx - 3, G.gy - 9, G.gx + 1, G.gy - 9);
@@ -830,6 +1079,16 @@ export function makeGame(screen, env) {
             else {
                 screen.line(G.gx + 5, G.gy + 9, G.gx + 9, G.gy + 9);
                 screen.line(G.gx + 7, G.gy + 7, G.gx + 7, G.gy + 11);
+            }
+        }
+        else if (G.gk === 4) {
+            junk(G.gx, G.gy, 1);
+        }
+        else {
+            chest(G.gx, G.gy, 1);
+            if (G.wag > 0) {
+                screen.line(G.gx - 2, G.gy - 8, G.gx + 2, G.gy - 8);
+                screen.line(G.gx, G.gy - 10, G.gx, G.gy - 6);
             }
         }
     }
@@ -872,6 +1131,9 @@ export function makeGame(screen, env) {
     if (G.sh_st === 2) {
         shark(Math.floor(G.sh_x + 0.5), G.sh_y, G.sh_d, G.wag);
     }
+    if (G.j_st === 1) {
+        jelly(Math.floor(G.j_x + 0.5), Math.floor(G.j_y + 0.5), 1, G.wag);
+    }
   }
   function rig(p) {
     G.qx = 44 + 90 * p;
@@ -897,17 +1159,29 @@ export function makeGame(screen, env) {
     }
     if (G.p_pop[p] > 0) {
         if (G.p_popv[p] > 0) {
-            screen.text("+" + G.p_popv[p], 6 + 140 * p, 11 + 8 * G.p_pop[p], {font: 1});
+            screen.text("+" + G.p_popv[p], 6 + 140 * p, 14 + 4 * G.p_pop[p], {font: 1});
         }
         else if (G.p_popv[p] === 0) {
-            screen.text("跑了", 4 + 138 * p, 10 + 8 * G.p_pop[p]);
+            screen.text("跑了", 4 + 138 * p, 13 + 4 * G.p_pop[p]);
+        }
+        else if (G.p_popv[p] === -1) {
+            screen.text("被吃", 4 + 138 * p, 13 + 4 * G.p_pop[p]);
+        }
+        else if (G.p_popv[p] === -2) {
+            screen.text("-3", 6 + 140 * p, 14 + 4 * G.p_pop[p], {font: 1});
+        }
+        else if (G.p_popv[p] === -3) {
+            screen.text("麻痺", 4 + 138 * p, 13 + 4 * G.p_pop[p]);
+        }
+        else if (G.p_popv[p] === -4) {
+            screen.text("纏住", 4 + 138 * p, 13 + 4 * G.p_pop[p]);
         }
         else {
-            screen.text("被吃", 4 + 138 * p, 10 + 8 * G.p_pop[p]);
+            screen.text("雙倍", 4 + 138 * p, 13 + 4 * G.p_pop[p]);
         }
     }
     else if (G.p_f[p] >= 0 && G.p_d[p] >= 66 && G.blink > 0) {
-        screen.text("收線！", 2 + 138 * p, 12);
+        screen.text("收線！", 2 + 138 * p, 14);
     }
   }
   function hud() {
@@ -930,9 +1204,39 @@ export function makeGame(screen, env) {
     else {
         screen.text(G.qs, 80, 1, {font: 1, invert: true});
     }
-    if (G.mult === 2 && G.blink > 0) {
-        screen.text("x2", 56, 1, {font: 1, invert: true});
-        screen.text("x2", 104, 1, {font: 1, invert: true});
+    if (G.blink > 0) {
+        G.qs = G.mult;
+        if (G.p_dbl[0] > 0) {
+            G.qs = G.qs * 2;
+        }
+        if (G.qs > 1) {
+            screen.text("x" + G.qs, 56, 1, {font: 1, invert: true});
+        }
+        G.qs = G.mult;
+        if (G.p_dbl[1] > 0) {
+            G.qs = G.qs * 2;
+        }
+        if (G.qs > 1) {
+            screen.text("x" + G.qs, 104, 1, {font: 1, invert: true});
+        }
+    }
+    if (G.p_cb[0] >= 1) {
+        screen.rect(0, 11, 4, 2, {fill: true});
+    }
+    if (G.p_cb[0] >= 2) {
+        screen.rect(5, 11, 4, 2, {fill: true});
+    }
+    if (G.p_cb[0] >= 3) {
+        screen.rect(10, 11, 4, 2, {fill: true});
+    }
+    if (G.p_cb[1] >= 1) {
+        screen.rect(174, 11, 4, 2, {fill: true});
+    }
+    if (G.p_cb[1] >= 2) {
+        screen.rect(169, 11, 4, 2, {fill: true});
+    }
+    if (G.p_cb[1] >= 3) {
+        screen.rect(164, 11, 4, 2, {fill: true});
     }
   }
   function panel(x, y, w, h) {
@@ -1024,7 +1328,7 @@ export function makeGame(screen, env) {
     }
     qr_pair(0, Math.min(G.p_sc[0], 1295));
     qr_pair(1, Math.min(G.p_sc[1], 1295));
-    qr_pair(2, 45 + 90 * G.o_len + G.ev_n);
+    qr_pair(2, 315 + 90 * G.o_len + G.ev_n);
     G.qi = 0;
     for (let n_ = G.ev_n; n_ > 0; n_--) {
         qr_pair(3 + G.qi, G.ev[G.qi]);
@@ -1114,6 +1418,6 @@ export function makeGame(screen, env) {
     G.rnd_x = (G.rnd_x * 75 + 74) % 65537;
     G.r = lo + Math.floor(G.rnd_x * (hi - lo + 1) / 65537);
   }
-  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, player, shark_step, fish, weed, bubble, draw_world, draw_shark, rig, hud, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
+  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, drop_fish, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
   return { G, F };
 }

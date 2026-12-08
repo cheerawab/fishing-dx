@@ -12,12 +12,13 @@ worked out here and written into the program as number arrays:
 The 94 characters are 47 pairs, each a number 0..1295 written with two base-36 digits:
 
     pair 0, 1   score of P1, P2
-    pair 2      45 * format + number of events; format 1, 3, 5 = a round of 60, 90, 30 s
+    pair 2      45 * format + number of events; format 7, 9, 11 = a round of 60, 90, 30 s
     pair 3..46  events in the order they happened, unused ones 0:
-                ((t * 7 + kind) * 2 + player), t = 0..91 (round time / round length * 92),
+                ((t * 12 + kind) * 2 + player), t = 0..53 (round time / round length * 54),
                 kind 0-3 fish landed (small, striped, big, golden), 4 fish got away,
                 5 fish eaten by the shark, 6 shark starts to cross (player = 0 swims right,
-                1 swims left)
+                1 swims left), 7 boot landed, 8 stung by the jellyfish, 9 chest landed (the
+                other player's line is tangled), 10 chest landed (double points)
 
 On the brick (game.ev3s.in): put the pair values into the data codewords (11 bits each), divide
 by the generator polynomial (GF(256) through log/exp tables, XOR through a 16 x 16 table because
@@ -28,8 +29,9 @@ through the data squares and draw every bit.
 PREFIX = "https://cheerawab.github.io/fishing-dx/#"
 PAIRS = 47
 EVENTS = PAIRS - 3
-TIME_STEPS = 92
-FORMAT = 1
+TIME_STEPS = 54
+KINDS = 12
+FORMAT = 7
 
 VERSION = 5
 SIZE = 17 + 4 * VERSION
