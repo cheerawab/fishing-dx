@@ -532,6 +532,9 @@ fn bots_play_a_round() {
     assert!((film.round_end() - 62.1).abs() < 0.35, "countdown + round = {} s", film.round_end());
     assert_eq!(film.len(), ((film.round_end() + 6.0) * 10.0).round() as usize);
     assert_eq!(film.frames().len(), film.len() * ev3_replay::FRAME_BYTES);
+    // the first picture is the game's (score bar, sea bed), not what the screen held before
+    let first = &film.frames()[..ev3_replay::FRAME_BYTES];
+    assert!(first.iter().map(|b| b.count_ones()).sum::<u32>() > 3000, "the film begins with a picture of the game, not with the brick's start screen");
     let tones = film.tones();
     assert!(tones.len() > 4 * 40 && tones[0] < 0.3, "sounds from the countdown on: {:?}", &tones[..8.min(tones.len())]);
     assert!(film.leds().iter().any(|&l| l != film.leds()[0]), "the brick light changes");

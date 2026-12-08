@@ -126,10 +126,24 @@ pub fn replay(rbf: &[u8], at: &Offsets, moves: &[f32], channels: u32, seed: u32,
     // generous limit: the round in real time plus the countdown, twice over
     let limit = BOOT + 2.0 * (ticks as f64 / 10.0 + 10.0) + tail;
     let mut n = 0u32;
+    // Until the program shows its first picture the screen holds the brick's own start screen
+    // (a box and a moving bar): the film begins with the program's picture instead.
+    let start_screen = vm.lcd().as_bytes().to_vec();
+    let same_screen = |now: &[u8]| now.iter().zip(&start_screen).filter(|(a, b)| a != b).count() < FRAME_BYTES / 16;
+    let mut blank = 0usize;
     loop {
         n += 1;
         let t = BOOT + n as f64 / FPS;
         run(&mut vm, t)?;
+        if blank == film.leds.len() && same_screen(vm.lcd().as_bytes()) {
+            blank += 1;
+        } else if blank > 0 {
+            let first = vm.lcd().as_bytes().to_vec();
+            for k in 0..blank {
+                film.frames[k * FRAME_BYTES..(k + 1) * FRAME_BYTES].copy_from_slice(&first);
+            }
+            blank = 0;
+        }
         film.frames.extend_from_slice(vm.lcd().as_bytes());
         film.leds.push(vm.led());
         if end.is_none() && vm.global_f32(at.ticks) as u32 >= ticks {
