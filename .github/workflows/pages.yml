@@ -41,5 +41,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # the deploy step sometimes does not find the artifact that was uploaded a second before
+      # ("No artifacts named github-pages"): wait and try once more
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
