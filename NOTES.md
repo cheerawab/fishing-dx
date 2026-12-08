@@ -4,6 +4,16 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## Tutorial (LEFT on the title)
+- `tutorial()`: one player (reel B, sensor 1) in the real game code (`player(0)`, `world()`,
+  `jelly_step`, `shark_step`) with a sea that holds only the thing of the step (`tutor_step`:
+  `t_k` = kind in slot 0; jellyfish / shark timers). Steps 0-2 go on when done (hook down,
+  strike, landed), RIGHT = next, CENTER = title. Reel read directly (no recorder, no ticks).
+- Title hints are three now (start / settings / tutorial), 1.2 s each.
+- 62 more Chinese characters: the .rbf went from 52 to 70 KB. 1,937 blocks.
+- Test `tutorial_for_one_player`. Not tried by a person: the wording, and whether 26 px/s is a
+  good speed for a first fish.
+
 ## More to the game: streak, depth, boot, jellyfish, chest, the brick as P2
 - Kinds on a hook are now 0-3 fish, 4 boot, 5 chest (`k_*` arrays have 6 entries, `k_y0`/`k_yr`
   say where each kind swims: small near the surface, big and golden deep, the chest on the bed).

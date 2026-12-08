@@ -11,6 +11,7 @@
 # drifts into: reel in above it. An old boot costs 3 points. A treasure chest from the
 # sea bed tangles the other player's line or doubles your points for a while.
 # One player can play against the brick (settings).
+# On the title screen RIGHT opens the settings and LEFT a tutorial for one player.
 # CENTER starts a round, pauses it and leaves the result screen. DOWN on the result screen
 # shows a QR code: scan it with a phone to watch the round again (and save it as a video).
 # UP shows the full replay: every move of the round, on several pages of a bigger QR code.
@@ -135,6 +136,12 @@ var o_cpu = 0
 var o_row = 0
 var o_go = 0
 var o_y = 0
+# ---- tutorial (title screen, LEFT button): step 0..9, last place of the reel, RIGHT held
+var t_s = 0
+var t_go = 0
+var t_x = 0
+var t_b = 0
+var t_k = 0
 var led = -1
 
 # ---- scratch values of the blocks below
@@ -813,6 +820,159 @@ def settings():
         sfx = 2
         wait until not (button.up or button.down or button.left or button.right or button.center)
 
+# what the tutorial says at step t_s: two lines in the box at the bottom
+def tutor_text():
+    if t_s == 0:
+        screen.text("用手轉馬達 B，把魚鉤放下去", 5, 90)
+        screen.text("往回轉就是收線", 5, 102)
+    elif t_s == 1:
+        screen.text("把魚鉤放到和魚一樣深", 5, 90)
+        screen.text("魚游到鉤上時按感測器 1", 5, 102)
+    elif t_s == 2:
+        screen.text("釣到了！往回轉把線收上來", 5, 90)
+        screen.text("收到船邊就得分", 5, 102)
+    elif t_s == 3:
+        screen.text("連續釣到不失手會加分", 5, 90)
+        screen.text("每條多 1 分，最多多 3 分", 5, 102)
+    elif t_s == 4:
+        screen.text("大魚和金魚在深處，分數高", 5, 90)
+        screen.text("會用力拉，被拖到底就跑掉", 5, 102)
+    elif t_s == 5:
+        screen.text("舊靴子釣上來扣 3 分", 5, 90)
+        screen.text("看清楚再按感測器", 5, 102)
+    elif t_s == 6:
+        screen.text("水母碰到魚線會麻痺", 5, 90)
+        screen.text("把魚鉤收到牠上面就能躲開", 5, 102)
+    elif t_s == 7:
+        screen.text("鯊魚會吃掉鉤上的魚", 5, 90)
+        screen.text("看到驚嘆號就快收線", 5, 102)
+    elif t_s == 8:
+        screen.text("寶箱：讓對手的線纏住", 5, 90)
+        screen.text("或是自己的分數加倍", 5, 102)
+    else:
+        screen.text("最後 15 秒分數加倍", 5, 90)
+        screen.text("教學結束，按中鍵回開始畫面", 5, 102)
+
+# a new step of the tutorial: what swims by is that step's (t_k = its kind), the jellyfish
+# or the shark is on its way
+def tutor_step(n):
+    t_s = n
+    t_k = 0
+    if n == 4:
+        t_k = 2
+    if n == 5:
+        t_k = 4
+    if n == 8:
+        t_k = 5
+    if f_st[0] == 0:
+        f_st[0] = -1
+    j_st = 0
+    j_t = 999
+    sh_st = 0
+    sh_t = 999
+    if n == 6:
+        j_t = 0.5
+    if n == 7:
+        sh_t = 0.5
+    sfx = 2
+
+# Tutorial: P1 practises with reel B and sensor 1, one thing per step. The first three steps go
+# on by themselves when done; RIGHT is the next step, CENTER leaves. Nothing is recorded.
+def tutorial():
+    wait until not button.left
+    reset_players()
+    n1 = 0
+    repeat 4:
+        f_st[n1] = -1
+        n1 = n1 + 1
+    tleft = 60
+    t_go = 1
+    t_b = 1
+    t_x = floor(motor.B.degrees / 3)
+    tutor_step(0)
+    while t_go == 1:
+        free_step()
+        # the reel and the sensor of P1
+        zc = floor(motor.B.degrees / 3)
+        rp_v[0] = min(max(zc - t_x, -60), 60)
+        t_x = zc
+        p_tch[0] = 0
+        if touch(1).pressed:
+            p_tch[0] = 1
+        # the sea is empty but for the one thing of this step, which keeps coming
+        n1 = 0
+        repeat 4:
+            if f_st[n1] == -1:
+                f_w[n1] = 999
+            n1 = n1 + 1
+        if t_s > 0 and f_st[0] == -1:
+            f_k[0] = t_k
+            f_x[0] = -20
+            f_y0[0] = 62 + 3 * t_k
+            f_y[0] = f_y0[0]
+            f_v[0] = 26
+            f_ph[0] = 0
+            f_st[0] = 0
+        world()
+        player(0)
+        if t_s == 6:
+            jelly_step()
+            if j_st == 0 and j_t > 1:
+                j_t = 1
+        if t_s == 7:
+            shark_step()
+            if sh_st == 0 and sh_t > 1:
+                sh_t = 1
+        if p_pw[0] != pwb:
+            pwb = p_pw[0]
+            if pwb == 0:
+                motor.B.coast()
+            else:
+                motor.B.raw(pwb)
+        # the first steps are done by doing them
+        if t_s == 0 and p_d[0] >= 35:
+            tutor_step(1)
+        elif t_s == 1 and p_f[0] >= 0:
+            tutor_step(2)
+        elif t_s == 2 and p_f[0] < 0:
+            if p_n[0] > 0:
+                tutor_step(3)
+            else:
+                tutor_step(1)
+        if button.right and t_b == 0:
+            if t_s >= 9:
+                t_go = 0
+            else:
+                tutor_step(t_s + 1)
+        t_b = 0
+        if button.right:
+            t_b = 1
+        if button.center:
+            t_go = 0
+        draw_world()
+        draw_shark()
+        boat()
+        rig(0)
+        rig(1)
+        hud()
+        panel(0, 87, 177, 40)
+        tutor_text()
+        screen.text(t_s + 1, 5, 116, font=1)
+        screen.text("/10 右鍵下一步 中鍵離開", 21, 114)
+        wait 0.02
+    wait until not (button.center or button.right)
+    # back to the title: the sea as the program starts with it
+    motor.B.coast()
+    pwb = 0
+    reset_players()
+    p_d[0] = 30
+    p_d[1] = 30
+    n1 = 0
+    repeat 4:
+        spawn(n1)
+        f_x[n1] = 20 + 45 * n1
+        n1 = n1 + 1
+
 # white box with a frame and a shadow
 def panel(x, y, w, h):
     screen.rect(x, y, w, h, fill=True, invert=True)
@@ -1082,12 +1242,17 @@ forever:
         panel(9, 38, 160, 54)
         screen.text("釣魚對決", 41, 41, font=2)
         screen.text("- DX -", 65, 67, font=1)
-        if blink > 0:
+        # three hints take turns
+        if floor(anim / 1.2) % 3 == 0:
             screen.text("按中鍵開始", 59, 78)
-        else:
+        elif floor(anim / 1.2) % 3 == 1:
             screen.text("右鍵設定", 65, 78)
+        else:
+            screen.text("左鍵教學", 65, 78)
         if button.right:
             settings()
+        if button.left:
+            tutorial()
         screen.rect(0, 0, 178, 10, fill=True)
         screen.text("P1:B+1", 0, 1, font=1, invert=True)
         if o_cpu == 0:

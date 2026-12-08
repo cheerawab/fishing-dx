@@ -866,3 +866,69 @@ fn cpu_scores() {
         }
     }
 }
+
+/// The tutorial (LEFT on the title): P1 lowers the hook, strikes and lands a fish, the steps
+/// go on by themselves; RIGHT shows the other steps with their things; CENTER goes back to the
+/// title, and a round after it is a normal round.
+#[test]
+fn tutorial_for_one_player() {
+    let mut g = Game::new();
+    g.run(1.5);
+    g.press(BrickButton::Left, 2.0);
+    g.run(2.6);
+    assert!(g.shows("用手轉馬達 B，把魚鉤放下去", 5, 90, 1) && g.shows("右鍵下一步 中鍵離開", 53, 114, 1), "first step\n{}", g.vm.lcd().to_ascii());
+    assert_eq!((g.num("t_s"), g.arr("f_st")), (0.0, vec![-1.0; 4]), "an empty sea");
+    let mut p1 = [Bot { p: 0, depth: 0.0, speed: 45.0, sloppy: 0.0, press_until: 0.0, drop_kind: None, dropping: false, bait: false }];
+    // lowering the hook: step 2, a small fish comes
+    let deg = g.vm.motor(1).degrees;
+    g.vm.set_motor_position(1, deg + 40.0 * 3.0);
+    assert!(g.run_while(2.0, |g| g.num("t_s") == 1.0), "step 2 after lowering the hook: depth {:?}", g.arr("p_d"));
+    assert!(g.run_while(1.0, |g| g.shows("魚游到鉤上時按感測器 1", 5, 102, 1)), "second step\n{}", g.vm.lcd().to_ascii());
+    // strike: step 3; landed: step 4
+    let mut seen = vec![];
+    assert!(
+        play(&mut g, &mut p1, 15.0, |g| {
+            if seen.last() != Some(&g.num("t_s")) {
+                seen.push(g.num("t_s"));
+            }
+            g.num("t_s") == 3.0
+        }),
+        "the fish was landed: steps {seen:?}\n{}",
+        g.vm.lcd().to_ascii()
+    );
+    assert_eq!((seen, g.arr("p_n")[0], g.arr("p_sc")[0]), (vec![1.0, 2.0, 3.0], 1.0, 1.0));
+    assert!(g.run_while(1.0, |g| g.shows("連續釣到不失手會加分", 5, 90, 1)), "fourth step\n{}", g.vm.lcd().to_ascii());
+    // RIGHT: the next steps bring their own things
+    let frame = |g: &Game, name: &str| {
+        if let Some(dir) = &g.frames {
+            std::fs::write(dir.join(format!("tutorial_{name}.png")), g.vm.lcd().to_png(4)).unwrap();
+        }
+    };
+    frame(&g, "4");
+    let mut things = vec![];
+    for step in 4..10 {
+        let at = g.vm.time();
+        g.press(BrickButton::Right, at + 0.2);
+        let at = g.vm.time();
+        g.vm.hold_motor(1, true);
+        g.run(at + 2.6);
+        assert_eq!(g.num("t_s"), step as f32);
+        things.push((g.arr("f_k")[0], g.num("j_st"), g.num("sh_st") > 0.0));
+        frame(&g, &(step + 1).to_string());
+    }
+    assert_eq!(things.iter().map(|t| t.0).collect::<Vec<_>>(), [2.0, 4.0, 0.0, 0.0, 5.0, 0.0], "big fish, boot, chest in their steps");
+    assert!(things[2].1 == 1.0 && things[3].2, "the jellyfish and the shark come in their steps: {things:?}");
+    assert!(g.shows("教學結束，按中鍵回開始畫面", 5, 102, 1), "last step\n{}", g.vm.lcd().to_ascii());
+    // CENTER: the title again, not a round
+    let at = g.vm.time();
+    g.press_center(at + 0.2);
+    let at = g.vm.time();
+    g.run(at + 1.0);
+    assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("rp_n") == 0.0, "title again\n{}", g.vm.lcd().to_ascii());
+    assert!(g.arr("f_st").iter().all(|s| *s == 0.0) && g.arr("p_sc") == [0.0, 0.0], "fish swim again, scores are gone");
+    // and a round after it is a round
+    let at = g.vm.time();
+    g.press_center(at + 0.3);
+    assert!(g.run_while(8.0, |g| g.num("rp_n") > 20.0), "a round starts");
+    assert_eq!((g.num("tleft") > 55.0, g.arr("p_sc"), g.num("sh_st")), (true, vec![0.0, 0.0], 0.0));
+}
