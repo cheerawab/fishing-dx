@@ -116,7 +116,7 @@ def out_block(channels):
     return out
 
 
-def rest_blocks(channels):
+def rest_blocks(channels, poll=None):
     n = len(channels)
     steps = [(c, ch) for c, ch in enumerate(channels) if ch[0] != "switch"]
     switches = [(c, ch) for c, ch in enumerate(channels) if ch[0] == "switch"]
@@ -154,6 +154,8 @@ def rest_blocks(channels):
     o += ["    while timer(1) < tk * 0.1 + tk_off:"]
     if switches:
         o += ["        if rp_mode == 0:"]
+        if poll:
+            o += [f"            {poll}"]
         for c, ch in switches:
             o += [f"            if {ch[1]}:", f"                rp_l[{c}] = 1"]
     o += ["        wait 0.004"]
@@ -171,6 +173,8 @@ def rest_blocks(channels):
         "def rp_sample():",
         "    if rp_mode == 0:",
     ]
+    if poll:
+        o += [f"        {poll}"]
     for c, ch in enumerate(channels):
         if ch[0] == "switch":
             o += [f"        if {ch[1]}:", f"            rp_l[{c}] = 1", f"        rp_v[{c}] = rp_l[{c}]", f"        rp_switch({c}, rp_v[{c}])"]
@@ -191,6 +195,8 @@ def rest_blocks(channels):
         "",
     ]
     o += ["# after a pause: the clock goes on from here" + (", and what was turned meanwhile does not count" if reels else ""), "def rp_resync():"]
+    if poll:
+        o += [f"    {poll}"]
     o += [f"    rp_o[{c}] = floor({ch[1]} / {ch[2]}) - rp_x[{c}]" for c, ch in reels]
     o += ["    tk_off = timer(1) - tk * 0.1", ""]
     o += [
@@ -239,14 +245,15 @@ def rest_blocks(channels):
     return o
 
 
-def insert(template, channels, qr=True):
+def insert(template, channels, qr=True, poll=None):
     """The text of replay.ev3s.in with the generated blocks put in. qr=False: without the
-    blocks of the big QR code (they need the tables of qr.py and qr10.py)."""
+    blocks of the big QR code (they need the tables of qr.py and qr10.py). poll: a statement
+    that runs before the channels are read (when their expressions are variables it fills)."""
     n = len(channels)
     assert all(mark in template for mark in ("#@RP_OUT", "#@RP_REST", "@ALL@", "# ---- big QR code"))
     if not qr:
         template = template[: template.index("# ---- big QR code")]
-    return template.replace("#@RP_OUT", "\n".join(out_block(channels))).replace("#@RP_REST", "\n".join(rest_blocks(channels))).replace("@ALL@", str(n))
+    return template.replace("#@RP_OUT", "\n".join(out_block(channels))).replace("#@RP_REST", "\n".join(rest_blocks(channels, poll))).replace("@ALL@", str(n))
 
 
 # ------------------------------------------------------------------------------- test program

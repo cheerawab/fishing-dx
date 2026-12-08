@@ -4,6 +4,21 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## Ports are a setting
+- `o_m` (motor port of P1, P2: 0-3 = A-D), `o_t` (sensor port 0-3 = 1-4). The language has no
+  port in a variable, so `read_in()` reads the chosen ports with if-chains into `in_m`, `in_t`,
+  and `reel(p, power)` drives the chosen motor; only the chosen ports are touched.
+- The recorder's channels are now `in_m[0]`, `in_m[1]`, `in_t[0] == 1`, `in_t[1] == 1`;
+  `replay.insert(..., poll="read_in()")` puts the call before every read (tick loop, sample,
+  resync). The recording does not know the ports; they are not in the seed.
+- Settings: 9 rows, 5 on the screen (`o_top`), rows 5-8 are the ports; a port of the other
+  player is skipped (`next_port`). The title bar names the ports. `motor.X.reset()` at the
+  start of a round is gone (the recorder takes its own zero).
+- Test `ports_are_a_setting` (A + 3 and D + 4: old ports dead, new ones play, the catch pulls
+  motor A). The shark eating a catch moved from the bots' round (luck) to `things_in_the_water`.
+- Not known: what the real brick returns for a touch sensor port with nothing plugged in
+  (only read when chosen).
+
 ## Tutorial (LEFT on the title)
 - `tutorial()`: one player (reel B, sensor 1) in the real game code (`player(0)`, `world()`,
   `jelly_step`, `shark_step`) with a sea that holds only the thing of the step (`tutor_step`:

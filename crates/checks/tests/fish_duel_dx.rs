@@ -309,7 +309,6 @@ fn bots_play_a_round() {
     ];
     let start = g.vm.time();
     let (mut shark_seen, mut double_seen, mut hooked_seen) = (false, false, false);
-    let mut gulp_seen = false;
     let mut go_seen = false;
     let mut pushes = g.vm.lcd_pushes();
     let mut last_ev = String::new();
@@ -351,8 +350,6 @@ fn bots_play_a_round() {
                 last_ev = key;
             }
         }
-        let (pop, popv) = (g.arr("p_pop"), g.arr("p_popv"));
-        gulp_seen |= (0..2).any(|p| pop[p] > 0.0 && popv[p] == -1.0);
         shark_seen |= g.num("sh_st") == 2.0;
         double_seen |= g.num("mult") == 2.0;
         hooked_seen |= g.arr("p_f").iter().any(|&f| f >= 0.0);
@@ -373,7 +370,6 @@ fn bots_play_a_round() {
     assert!(hooked_seen && n[0] >= 3.0, "P1 lands fish: scores {sc:?}, fish {n:?}");
     assert!(sc[0] > 0.0 && sc[1] >= 0.0);
     assert!(shark_seen, "the shark crossed");
-    assert!(gulp_seen, "the shark ate a fish from a hook");
     assert!(double_seen, "double points in the last seconds");
     assert!(go_seen, "開始！ shown at the start of the round");
     // 600 ticks of game logic in 60 seconds, although the slow brick left pictures out
@@ -445,7 +441,7 @@ fn bots_play_a_round() {
     }
     // (the points of a catch depend on the streak and on a chest's double: checked while playing)
     assert_eq!(fish.to_vec(), n.clone(), "the events add up to the fish that were landed");
-    assert!(kinds[5] > 0 && kinds[6] > 0, "eaten / shark are in the log: {kinds:?}");
+    assert!(kinds[6] > 0, "the shark is in the log: {kinds:?}");
     if let Some(dir) = &g.frames {
         std::fs::write(dir.join("qr.png"), g.vm.lcd().to_png(4)).unwrap();
         std::fs::write(dir.join("link.txt"), &link).unwrap();
@@ -781,6 +777,21 @@ fn things_in_the_water() {
     assert_eq!(g.arr("j_hit"), [1.0, 0.0], "P2's hook was above it");
     g.set_num("j_t", 99.0);
 
+    // the shark crosses at the depth of P1's hook, where a fish hangs: eaten
+    g.put(0, 1.0, 44.0, 90.0, 5.0);
+    g.poke("f_st", 0, 1.0);
+    g.poke("p_f", 0, 0.0);
+    g.poke("p_cb", 0, 2.0);
+    for (name, v) in [("sh_st", 2.0), ("sh_d", 1.0), ("sh_x", -30.0), ("sh_y", 90.0)] {
+        g.set_num(name, v);
+    }
+    let eaten = events(&g).iter().filter(|e| *e == &(5, 0)).count();
+    assert!(g.run_while(3.0, |g| events(g).iter().filter(|e| *e == &(5, 0)).count() > eaten), "eaten by the shark: hook {:?} fish y {:?}", g.arr("p_d"), g.arr("f_y"));
+    assert!(g.arr("p_f")[0] == -1.0 && g.arr("p_stun")[0] > 1.0 && g.arr("p_cb")[0] == 0.0 && g.arr("p_popv")[0] == -1.0);
+    assert!(g.run_while(6.0, |g| g.num("sh_st") == 0.0), "the shark leaves");
+    g.set_num("sh_t", 99.0);
+    g.poke("p_stun", 0, 0.0);
+
     // a big fish on a reel that is let go: it drags the hook down and gets away
     let mut loose = [Bot { drop_kind: Some(2.0), ..bot(0) }];
     g.poke("p_cb", 0, 1.0);
@@ -876,14 +887,14 @@ fn tutorial_for_one_player() {
     g.run(1.5);
     g.press(BrickButton::Left, 2.0);
     g.run(2.6);
-    assert!(g.shows("用手轉馬達 B，把魚鉤放下去", 5, 90, 1) && g.shows("右鍵下一步 中鍵離開", 53, 114, 1), "first step\n{}", g.vm.lcd().to_ascii());
+    assert!(g.shows("轉 P1 的馬達，把魚鉤放下去", 5, 90, 1) && g.shows("右鍵下一步 中鍵離開", 53, 114, 1), "first step\n{}", g.vm.lcd().to_ascii());
     assert_eq!((g.num("t_s"), g.arr("f_st")), (0.0, vec![-1.0; 4]), "an empty sea");
     let mut p1 = [Bot { p: 0, depth: 0.0, speed: 45.0, sloppy: 0.0, press_until: 0.0, drop_kind: None, dropping: false, bait: false }];
     // lowering the hook: step 2, a small fish comes
     let deg = g.vm.motor(1).degrees;
     g.vm.set_motor_position(1, deg + 40.0 * 3.0);
     assert!(g.run_while(2.0, |g| g.num("t_s") == 1.0), "step 2 after lowering the hook: depth {:?}", g.arr("p_d"));
-    assert!(g.run_while(1.0, |g| g.shows("魚游到鉤上時按感測器 1", 5, 102, 1)), "second step\n{}", g.vm.lcd().to_ascii());
+    assert!(g.run_while(1.0, |g| g.shows("魚游到鉤上時按 P1 感測器", 5, 102, 1)), "second step\n{}", g.vm.lcd().to_ascii());
     // strike: step 3; landed: step 4
     let mut seen = vec![];
     assert!(
@@ -931,4 +942,84 @@ fn tutorial_for_one_player() {
     g.press_center(at + 0.3);
     assert!(g.run_while(8.0, |g| g.num("rp_n") > 20.0), "a round starts");
     assert_eq!((g.num("tleft") > 55.0, g.arr("p_sc"), g.num("sh_st")), (true, vec![0.0, 0.0], 0.0));
+}
+
+/// The ports are a setting: P1 on motor A and sensor 3, P2 on motor D and sensor 4. The old
+/// ports do nothing then, the new ones play, and a caught fish pulls the new motor.
+#[test]
+fn ports_are_a_setting() {
+    let mut g = Game::new();
+    g.run(1.5);
+    assert!(g.texts().contains(&"P1:".to_string()) && g.texts().contains(&"B".to_string()) && g.texts().contains(&"C".to_string()), "title names the ports: {:?}", g.texts());
+    g.press(BrickButton::Right, 2.0);
+    // presses one after the other
+    let press = |g: &mut Game, b: BrickButton, n: usize| {
+        for _ in 0..n {
+            let at = g.vm.time() + 0.25;
+            g.press(b, at);
+        }
+        let at = g.vm.time() + 0.3;
+        g.run(at);
+    };
+    // rows 5..8: P1 motor B -> A (LEFT), P1 sensor 1 -> 3 (RIGHT skips 2: it is P2's),
+    // P2 motor C -> D, P2 sensor 2 -> 4 (RIGHT skips 3: P1's now)
+    press(&mut g, BrickButton::Down, 5);
+    press(&mut g, BrickButton::Left, 1);
+    press(&mut g, BrickButton::Down, 1);
+    press(&mut g, BrickButton::Right, 1);
+    press(&mut g, BrickButton::Down, 1);
+    press(&mut g, BrickButton::Right, 1);
+    press(&mut g, BrickButton::Down, 1);
+    press(&mut g, BrickButton::Right, 1);
+    assert_eq!((g.arr("o_m"), g.arr("o_t"), g.num("o_row"), g.num("o_top")), (vec![0.0, 3.0], vec![2.0, 3.0], 8.0, 4.0));
+    assert!(g.shows("P1 馬達", 8, 38, 1) && g.shows("P2 感測器", 8, 89, 1) && g.shows("鯊魚水母", 8, 21, 1), "the list has moved up\n{}", g.vm.lcd().to_ascii());
+    // P2 cannot take P1's motor: LEFT from D goes to C, not on to ... and RIGHT from D skips A
+    press(&mut g, BrickButton::Up, 1);
+    press(&mut g, BrickButton::Right, 1);
+    assert_eq!(g.arr("o_m"), [0.0, 1.0], "after D comes B: A is P1's");
+    press(&mut g, BrickButton::Left, 1);
+    assert_eq!(g.arr("o_m"), [0.0, 3.0]);
+    let at = g.vm.time();
+    g.press_center(at + 0.2);
+    g.run(at + 1.5);
+    assert!(g.texts().contains(&"A".to_string()) && g.texts().contains(&"D".to_string()), "title names the new ports: {:?}", g.texts().iter().rev().take(12).collect::<Vec<_>>());
+    g.press_center(at + 1.8);
+    assert!(g.run_while(8.0, |g| g.num("rp_n") > 5.0), "round started");
+    g.set_arr("f_st", &[-1.0; 4]);
+    g.set_arr("f_w", &[99.0; 4]);
+    g.set_num("sh_t", 99.0);
+    g.set_num("j_t", 99.0);
+    // the old ports are not read
+    for m in [1u8, 2] {
+        let deg = g.vm.motor(m).degrees;
+        g.vm.set_motor_position(m, deg + 90.0);
+    }
+    g.vm.set_touch(1, true);
+    g.vm.set_touch(2, true);
+    let at = g.vm.time();
+    g.run(at + 0.5);
+    assert_eq!((g.arr("p_d"), g.arr("p_ring")), (vec![0.0, 0.0], vec![0.0, 0.0]), "motors B, C and sensors 1, 2 do nothing");
+    g.vm.set_touch(1, false);
+    g.vm.set_touch(2, false);
+    // motor A is P1's reel, motor D P2's
+    let (a, d) = (g.vm.motor(0).degrees, g.vm.motor(3).degrees);
+    g.vm.set_motor_position(0, a + 20.0 * 3.0);
+    g.vm.set_motor_position(3, d + 30.0 * 3.0);
+    let at = g.vm.time();
+    g.run(at + 1.0);
+    let depth = g.arr("p_d");
+    assert!((depth[0] - 20.0).abs() <= 1.0 && (depth[1] - 30.0).abs() <= 1.0, "hooks follow motors A and D: {depth:?}");
+    // sensor 3 strikes for P1, sensor 4 for P2; a fish is at P1's hook
+    g.put(0, 1.0, 44.0, 60.0, 1.0);
+    g.vm.set_touch(3, true);
+    g.vm.set_touch(4, true);
+    assert!(g.run_while(1.0, |g| g.arr("p_f")[0] == 0.0), "P1 hooked the fish with sensor 3");
+    assert!(g.arr("p_cool")[1] > 0.0, "P2 struck at nothing with sensor 4");
+    g.vm.set_touch(3, false);
+    g.vm.set_touch(4, false);
+    // the fish pulls motor A, nothing pulls the others
+    let at = g.vm.time();
+    g.run(at + 0.3);
+    assert!(g.vm.motor(0).running && g.vm.motor(0).power > 0.0, "motor A is pulled: {:?}", g.vm.motor(0).power);
+    assert!(!g.vm.motor(1).running && !g.vm.motor(2).running && !g.vm.motor(3).running);
 }

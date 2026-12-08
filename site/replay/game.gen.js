@@ -79,7 +79,7 @@ export function makeGame(screen, env) {
     tk_skip: 0,
     rnd_x: 1,
     rp_mode: 0,
-    rp_prog: 22842,
+    rp_prog: 61928,
     rp_seed: 0,
     rp_n: 0,
     rp_check: [0, 0, 0],
@@ -133,6 +133,11 @@ export function makeGame(screen, env) {
     o_sfx: 0,
     o_shk: 0,
     o_cpu: 0,
+    o_m: [1, 2],
+    o_t: [0, 1],
+    o_top: 0,
+    in_m: [0, 0],
+    in_t: [0, 0],
     o_row: 0,
     o_go: 0,
     o_y: 0,
@@ -787,6 +792,20 @@ export function makeGame(screen, env) {
     G.ev_n = 0;
     G.tleft = G.round_s;
   }
+  function port_bar(n, x) {
+    if (n === 0) {
+        screen.text("A", x, 1, {font: 1, invert: true});
+    }
+    else if (n === 1) {
+        screen.text("B", x, 1, {font: 1, invert: true});
+    }
+    else if (n === 2) {
+        screen.text("C", x, 1, {font: 1, invert: true});
+    }
+    else {
+        screen.text("D", x, 1, {font: 1, invert: true});
+    }
+  }
   function drop_fish(p) {
     G.qz = G.p_f[p];
     if (G.qz >= 0) {
@@ -1423,6 +1442,6 @@ export function makeGame(screen, env) {
     G.rnd_x = (G.rnd_x * 75 + 74) % 65537;
     G.r = lo + Math.floor(G.rnd_x * (hi - lo + 1) / 65537);
   }
-  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, drop_fish, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
+  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, port_bar, drop_fish, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
   return { G, F };
 }

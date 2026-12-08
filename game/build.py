@@ -26,10 +26,10 @@ OUT = ROOT / "fish_duel_dx.ev3s"
 
 # What a full replay records, in this order (game.ev3s.in reads rp_v[0..3] after rp_sample()).
 CHANNELS = [
-    replay.reel("motor.B.degrees", 3),
-    replay.reel("motor.C.degrees", 3),
-    replay.switch("touch(1).pressed"),
-    replay.switch("touch(2).pressed"),
+    replay.reel("in_m[0]", 3),
+    replay.reel("in_m[1]", 3),
+    replay.switch("in_t[0] == 1"),
+    replay.switch("in_t[1] == 1"),
 ]
 
 
@@ -57,7 +57,7 @@ def main():
     assert all(mark in src for mark in ("#@ART", "#@QRVARS", "#@QXVARS", "#@RPVARS", "#@REPLAY"))
     src = src.replace("#@RPVARS", "\n".join(replay.variables(CHANNELS)))
     src = src.replace("#@QRVARS", "\n".join(qr.variables())).replace("#@QXVARS", "\n".join(qr10.variables()))
-    src = src.replace("#@ART", art_blocks()).replace("#@REPLAY", replay.insert((HERE / "replay.ev3s.in").read_text(encoding="utf-8"), CHANNELS))
+    src = src.replace("#@ART", art_blocks()).replace("#@REPLAY", replay.insert((HERE / "replay.ev3s.in").read_text(encoding="utf-8"), CHANNELS, poll="read_in()"))
     # the number of this program: the replay page finds the program by it
     assert src.count("var rp_prog = 0\n") == 1
     number = zlib.crc32(src.encode("utf-8")) % 65536

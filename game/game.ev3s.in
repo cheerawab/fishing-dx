@@ -1,6 +1,7 @@
 # Fish Duel DX: two-player fishing game for the EV3 brick, made with EV3 Studio.
 #
 # P1: large motor B (the reel) + touch sensor 1.  P2: large motor C + touch sensor 2.
+# (Other ports can be chosen in the settings, or for good in the lines `var o_m` and `var o_t`.)
 # Turn your motor by hand to lower and raise the hook. Press the touch sensor at the
 # moment a fish is at your hook to strike. A hooked fish pulls the motor: reel it up to
 # the surface to score. If it drags you to the bottom it gets away.
@@ -133,6 +134,14 @@ var o_mus = 0
 var o_sfx = 0
 var o_shk = 0
 var o_cpu = 0
+# where the reels and the touch sensors are plugged in, for P1 and P2:
+# o_m: motor port 0 = A, 1 = B, 2 = C, 3 = D.  o_t: sensor port 0 = 1 ... 3 = 4.
+var o_m = [1, 2]
+var o_t = [0, 1]
+var o_top = 0
+# what read_in() found: degrees of the two reels, the two sensors (1 = pressed)
+var in_m = [0, 0]
+var in_t = [0, 0]
 var o_row = 0
 var o_go = 0
 var o_y = 0
@@ -343,6 +352,68 @@ def reset_world():
     frames = 0
     ev_n = 0
     tleft = round_s
+
+# ---- the ports. Only the chosen ones are read or driven.
+# reads both reels and both touch sensors into in_m and in_t
+def read_in():
+    n3 = 0
+    repeat 2:
+        if o_m[n3] == 0:
+            in_m[n3] = motor.A.degrees
+        elif o_m[n3] == 1:
+            in_m[n3] = motor.B.degrees
+        elif o_m[n3] == 2:
+            in_m[n3] = motor.C.degrees
+        else:
+            in_m[n3] = motor.D.degrees
+        in_t[n3] = 0
+        if o_t[n3] == 0:
+            if touch(1).pressed:
+                in_t[n3] = 1
+        elif o_t[n3] == 1:
+            if touch(2).pressed:
+                in_t[n3] = 1
+        elif o_t[n3] == 2:
+            if touch(3).pressed:
+                in_t[n3] = 1
+        else:
+            if touch(4).pressed:
+                in_t[n3] = 1
+        n3 = n3 + 1
+
+# player p's reel: pulled with power pw by what is on the hook, 0 = free
+def reel(p, pw):
+    if o_m[p] == 0:
+        if pw == 0:
+            motor.A.coast()
+        else:
+            motor.A.raw(pw)
+    elif o_m[p] == 1:
+        if pw == 0:
+            motor.B.coast()
+        else:
+            motor.B.raw(pw)
+    elif o_m[p] == 2:
+        if pw == 0:
+            motor.C.coast()
+        else:
+            motor.C.raw(pw)
+    else:
+        if pw == 0:
+            motor.D.coast()
+        else:
+            motor.D.raw(pw)
+
+# the letter of motor port n at (x, y), white on the black bar
+def port_bar(n, x):
+    if n == 0:
+        screen.text("A", x, 1, font=1, invert=True)
+    elif n == 1:
+        screen.text("B", x, 1, font=1, invert=True)
+    elif n == 2:
+        screen.text("C", x, 1, font=1, invert=True)
+    else:
+        screen.text("D", x, 1, font=1, invert=True)
 
 # what hangs on player p's hook gets away
 def drop_fish(p):
@@ -741,93 +812,149 @@ def hud():
     if p_cb[1] >= 3:
         screen.rect(164, 11, 4, 2, fill=True)
 
-# one row of the settings screen: the name, and "<" ">" around the value of the chosen row
+# one row of the settings screen (row i of 9, five are on the screen from row o_top on): the
+# name, the value, and "<" ">" around the value of the chosen row
 def set_row(i):
-    o_y = 21 + 17 * i
+    o_y = 21 + 17 * (i - o_top)
     if o_row == i:
         screen.rect(1, o_y - 3, 176, 17)
         screen.rect(2, o_y - 2, 174, 15)
         screen.text("<", 95, o_y + 2, font=1)
         screen.text(">", 166, o_y + 2, font=1)
+    if i == 0:
+        screen.text("回合時間", 8, o_y)
+        if o_len == 0:
+            screen.text("60 秒", 116, o_y)
+        elif o_len == 1:
+            screen.text("90 秒", 116, o_y)
+        else:
+            screen.text("30 秒", 116, o_y)
+    elif i == 1:
+        screen.text("玩家", 8, o_y)
+        if o_cpu == 0:
+            screen.text("2 人", 118, o_y)
+        elif o_cpu == 1:
+            screen.text("電腦 易", 108, o_y)
+        else:
+            screen.text("電腦 難", 108, o_y)
+    elif i == 2:
+        screen.text("配樂", 8, o_y)
+        if o_mus == 0:
+            screen.text("開", 128, o_y)
+        else:
+            screen.text("關", 128, o_y)
+    elif i == 3:
+        screen.text("音效", 8, o_y)
+        if o_sfx == 0:
+            screen.text("開", 128, o_y)
+        else:
+            screen.text("關", 128, o_y)
+    elif i == 4:
+        screen.text("鯊魚水母", 8, o_y)
+        if o_shk == 0:
+            screen.text("有", 128, o_y)
+        else:
+            screen.text("無", 128, o_y)
+    elif i == 5:
+        screen.text("P1 馬達", 8, o_y)
+        port_name(o_m[0])
+    elif i == 6:
+        screen.text("P1 感測器", 8, o_y)
+        screen.text(o_t[0] + 1, 130, o_y + 2, font=1)
+    elif i == 7:
+        screen.text("P2 馬達", 8, o_y)
+        port_name(o_m[1])
+    else:
+        screen.text("P2 感測器", 8, o_y)
+        screen.text(o_t[1] + 1, 130, o_y + 2, font=1)
+
+# the letter of motor port n in the row at o_y
+def port_name(n):
+    if n == 0:
+        screen.text("A", 130, o_y + 2, font=1)
+    elif n == 1:
+        screen.text("B", 130, o_y + 2, font=1)
+    elif n == 2:
+        screen.text("C", 130, o_y + 2, font=1)
+    else:
+        screen.text("D", 130, o_y + 2, font=1)
+
+# the next port (step 1) or the one before (step 3) of four, never the other player's
+def next_port(v, other, step):
+    zc = (v + step) % 4
+    if zc == other:
+        zc = (zc + step) % 4
 
 # settings: UP / DOWN choose a row, LEFT / RIGHT change it, CENTER goes back to the title
 def settings():
     wait until not button.right
     o_row = 0
+    o_top = 0
     o_go = 1
     while o_go == 1:
         screen.clear()
         screen.rect(0, 0, 178, 17, fill=True)
         screen.text("遊戲設定", 63, 2, invert=True)
-        set_row(0)
-        set_row(1)
-        set_row(2)
-        set_row(3)
-        set_row(4)
-        screen.text("回合時間", 8, 21)
-        screen.text("玩家", 8, 38)
-        screen.text("配樂", 8, 55)
-        screen.text("音效", 8, 72)
-        screen.text("鯊魚水母", 8, 89)
-        if o_len == 0:
-            screen.text("60 秒", 116, 21)
-        elif o_len == 1:
-            screen.text("90 秒", 116, 21)
-        else:
-            screen.text("30 秒", 116, 21)
-        if o_cpu == 0:
-            screen.text("2 人", 118, 38)
-        elif o_cpu == 1:
-            screen.text("電腦 易", 108, 38)
-        else:
-            screen.text("電腦 難", 108, 38)
-        if o_mus == 0:
-            screen.text("開", 128, 55)
-        else:
-            screen.text("關", 128, 55)
-        if o_sfx == 0:
-            screen.text("開", 128, 72)
-        else:
-            screen.text("關", 128, 72)
-        if o_shk == 0:
-            screen.text("有", 128, 89)
-        else:
-            screen.text("無", 128, 89)
+        # more rows above or below
+        if o_top > 0:
+            screen.text("^", 152, 5, font=1, invert=True)
+        if o_top < 4:
+            screen.text("v", 164, 5, font=1, invert=True)
+        set_row(o_top)
+        set_row(o_top + 1)
+        set_row(o_top + 2)
+        set_row(o_top + 3)
+        set_row(o_top + 4)
         screen.text("上下選 左右改 中鍵返回", 8, 110)
         wait until button.up or button.down or button.left or button.right or button.center
+        o_y = 1
+        if button.left:
+            o_y = 3
         if button.up:
-            o_row = (o_row + 4) % 5
+            o_row = (o_row + 8) % 9
         elif button.down:
-            o_row = (o_row + 1) % 5
+            o_row = (o_row + 1) % 9
         elif button.center:
             o_go = 0
         elif o_row == 0:
-            if button.right:
-                o_len = (o_len + 1) % 3
-            else:
+            o_len = (o_len + o_y) % 3
+            if o_y == 3:
                 o_len = (o_len + 2) % 3
         elif o_row == 1:
-            if button.right:
-                o_cpu = (o_cpu + 1) % 3
-            else:
+            o_cpu = (o_cpu + o_y) % 3
+            if o_y == 3:
                 o_cpu = (o_cpu + 2) % 3
         elif o_row == 2:
             o_mus = 1 - o_mus
         elif o_row == 3:
             o_sfx = 1 - o_sfx
-        else:
+        elif o_row == 4:
             o_shk = 1 - o_shk
+        elif o_row == 5:
+            next_port(o_m[0], o_m[1], o_y)
+            o_m[0] = zc
+        elif o_row == 6:
+            next_port(o_t[0], o_t[1], o_y)
+            o_t[0] = zc
+        elif o_row == 7:
+            next_port(o_m[1], o_m[0], o_y)
+            o_m[1] = zc
+        else:
+            next_port(o_t[1], o_t[0], o_y)
+            o_t[1] = zc
+        # the chosen row stays on the screen
+        o_top = min(max(o_top, o_row - 4), o_row)
         sfx = 2
         wait until not (button.up or button.down or button.left or button.right or button.center)
 
 # what the tutorial says at step t_s: two lines in the box at the bottom
 def tutor_text():
     if t_s == 0:
-        screen.text("用手轉馬達 B，把魚鉤放下去", 5, 90)
+        screen.text("轉 P1 的馬達，把魚鉤放下去", 5, 90)
         screen.text("往回轉就是收線", 5, 102)
     elif t_s == 1:
         screen.text("把魚鉤放到和魚一樣深", 5, 90)
-        screen.text("魚游到鉤上時按感測器 1", 5, 102)
+        screen.text("魚游到鉤上時按 P1 感測器", 5, 102)
     elif t_s == 2:
         screen.text("釣到了！往回轉把線收上來", 5, 90)
         screen.text("收到船邊就得分", 5, 102)
@@ -888,17 +1015,17 @@ def tutorial():
     tleft = 60
     t_go = 1
     t_b = 1
-    t_x = floor(motor.B.degrees / 3)
+    read_in()
+    t_x = floor(in_m[0] / 3)
     tutor_step(0)
     while t_go == 1:
         free_step()
         # the reel and the sensor of P1
-        zc = floor(motor.B.degrees / 3)
+        read_in()
+        zc = floor(in_m[0] / 3)
         rp_v[0] = min(max(zc - t_x, -60), 60)
         t_x = zc
-        p_tch[0] = 0
-        if touch(1).pressed:
-            p_tch[0] = 1
+        p_tch[0] = in_t[0]
         # the sea is empty but for the one thing of this step, which keeps coming
         n1 = 0
         repeat 4:
@@ -925,10 +1052,7 @@ def tutorial():
                 sh_t = 1
         if p_pw[0] != pwb:
             pwb = p_pw[0]
-            if pwb == 0:
-                motor.B.coast()
-            else:
-                motor.B.raw(pwb)
+            reel(0, pwb)
         # the first steps are done by doing them
         if t_s == 0 and p_d[0] >= 35:
             tutor_step(1)
@@ -962,7 +1086,7 @@ def tutorial():
         wait 0.02
     wait until not (button.center or button.right)
     # back to the title: the sea as the program starts with it
-    motor.B.coast()
+    reel(0, 0)
     pwb = 0
     reset_players()
     p_d[0] = 30
@@ -1222,8 +1346,8 @@ if button.left and button.right:
 forever:
     # ------------------------------------------------------------ title
     set_led(0)
-    motor.B.coast()
-    motor.C.coast()
+    reel(0, 0)
+    reel(1, 0)
     reset_players()
     p_d[0] = 30
     p_d[1] = 30
@@ -1254,9 +1378,16 @@ forever:
         if button.left:
             tutorial()
         screen.rect(0, 0, 178, 10, fill=True)
-        screen.text("P1:B+1", 0, 1, font=1, invert=True)
+        # who plays with what: motor port + sensor port
+        screen.text("P1:", 0, 1, font=1, invert=True)
+        port_bar(o_m[0], 24)
+        screen.text("+", 32, 1, font=1, invert=True)
+        screen.text(o_t[0] + 1, 40, 1, font=1, invert=True)
         if o_cpu == 0:
-            screen.text("P2:C+2", 128, 1, font=1, invert=True)
+            screen.text("P2:", 128, 1, font=1, invert=True)
+            port_bar(o_m[1], 152)
+            screen.text("+", 160, 1, font=1, invert=True)
+            screen.text(o_t[1] + 1, 168, 1, font=1, invert=True)
         else:
             screen.text("P2:CPU", 128, 1, font=1, invert=True)
         if best > 0:
@@ -1284,8 +1415,6 @@ forever:
     rnd_x = rp_seed
     reset_players()
     reset_world()
-    motor.B.reset()
-    motor.C.reset()
     rp_start()
     cnt = 3
     repeat 3:
@@ -1305,8 +1434,8 @@ forever:
     while tleft > 0:
         if button.center and rp_mode == 0:
             # pause: let go of the reels, show the picture with a sign, wait for the next press
-            motor.B.coast()
-            motor.C.coast()
+            reel(0, 0)
+            reel(1, 0)
             pwb = 0
             pwc = 0
             mu_on = 0
@@ -1340,16 +1469,10 @@ forever:
         # the fish on the hook pulls the motor
         if p_pw[0] != pwb:
             pwb = p_pw[0]
-            if pwb == 0:
-                motor.B.coast()
-            else:
-                motor.B.raw(pwb)
+            reel(0, pwb)
         if p_pw[1] != pwc and o_cpu == 0:
             pwc = p_pw[1]
-            if pwc == 0:
-                motor.C.coast()
-            else:
-                motor.C.raw(pwc)
+            reel(1, pwc)
         qled = 0
         if p_f[0] >= 0 or p_f[1] >= 0:
             qled = 3
@@ -1365,8 +1488,8 @@ forever:
                 screen.text("開始！", 53, 55, font=2)
     rp_finish(p_sc[0] * 37 + p_sc[1] * 101 + p_n[0] * 7 + p_n[1])
     # ------------------------------------------------------------ time is up
-    motor.B.coast()
-    motor.C.coast()
+    reel(0, 0)
+    reel(1, 0)
     set_led(0)
     mu_on = 0
     sfx = 12
