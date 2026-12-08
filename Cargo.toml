@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = ["crates/ev3-replay", "crates/checks"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# The language, compiler and simulator come from EV3 Studio (https://github.com/cheerawab/ev3-studio).
+[workspace.dependencies]
+ev3-vm = { git = "https://github.com/cheerawab/ev3-studio", rev = "a7854bca5dcb34f73f3fc12f4bda6347aad09cb1" }
+ev3-lang = { git = "https://github.com/cheerawab/ev3-studio", rev = "a7854bca5dcb34f73f3fc12f4bda6347aad09cb1" }
+ev3-compiler = { git = "https://github.com/cheerawab/ev3-studio", rev = "a7854bca5dcb34f73f3fc12f4bda6347aad09cb1" }
+ev3-glyphs = { git = "https://github.com/cheerawab/ev3-studio", rev = "a7854bca5dcb34f73f3fc12f4bda6347aad09cb1" }
+
+[profile.release]
+opt-level = "s"
+lto = true

@@ -1,0 +1,15 @@
+[package]
+name = "fishing-dx-checks"
+description = "Tests of the game in the EV3 Studio simulator, and the tools that pack it for the replay page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dev-dependencies]
+ev3-replay = { path = "../ev3-replay" }
+ev3-vm.workspace = true
+ev3-lang.workspace = true
+ev3-compiler.workspace = true
+ev3-glyphs.workspace = true
+rqrr = { version = "0.11.0", default-features = false }
