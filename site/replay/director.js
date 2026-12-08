@@ -200,6 +200,8 @@ export function plan(data) {
           // what was in the chest shows when it is used (not used: the link does not say)
           const used = data.events.slice(n + 1).find((x) => x.p === p && (x.kind === TANGLE || x.kind === DOUBLE || x.kind === CHEST));
           a.item = used && used.kind === DOUBLE ? 3 : 2;
+          // used in the same time step as the chest came up: a moment after it, not before
+          if (used && used.kind !== CHEST) used.at = Math.max(used.t, T + 0.7);
         }
         free = T;
         depth = 0;
@@ -411,7 +413,7 @@ export class Replay {
     G.p_net[p] = Math.max(G.p_net[p] - dt, 0);
     // the item is used when the link says so
     const use = this.plan.uses[p][this.useNo[p]];
-    if (use && tau >= use.t) {
+    if (use && tau >= (use.at ?? use.t)) {
       this.useNo[p] += 1;
       G.p_it[p] = 0;
       if (use.kind === TANGLE) {

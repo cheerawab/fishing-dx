@@ -4,7 +4,11 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
-## Items (brick buttons) and bait (sensor held down)
+## Items and bait (sensor held down)
+- The owner wants few presses on the brick in a round: items were on LEFT / RIGHT for one
+  commit, now the sensor held for 6 ticks uses the item, and only without an item it is bait
+  (`p_bpr` = this hold has used the item). The brick as P2 uses its item through `c_it`.
+  The recorder is back to four channels. Lines below that speak of buttons are history.
 - `p_it[p]`: 0 none, 1 net, 2 tangle, 3 double; drawn next to the rod. Used with LEFT (P1) /
   RIGHT (P2): `use_item(p)`. A round starts with a net; a chest now gives 2 or 3 instead of
   acting at once. A stunned player cannot use an item.

@@ -77,7 +77,7 @@ describe('full replay: pages of the big QR code', () => {
     expect(rec.error).toBeUndefined();
     expect([rec.program, rec.seed, rec.check, rec.ticks]).toEqual([round.program, round.seed, round.check, 600]);
     expect(Array.from(rec.moves)).toEqual(round.moves);
-    expect([rec.channels, rec.kinds]).toEqual([6, [0, 0, 1, 1, 1, 1]]);
+    expect([rec.channels, rec.kinds]).toEqual([4, [0, 0, 1, 1]]);
     expect(rec.pages).toBe(round.pages.length);
     // a recording of another program with other inputs (distance, motor, button, touch, light:
     // crates/checks/tests/replay_recorder.rs): nothing in the decoder belongs to one game
@@ -135,7 +135,7 @@ describe.skipIf(!existsSync(wasm))('full replay: the program plays the round aga
     expect(leds.size).toBeGreaterThan(1);
     // other moves: the program notices that this is not the recorded round
     const other = { ...rec, moves: Float32Array.from(rec.moves) };
-    for (let i = 100; i < 160; i++) other.moves[i * 6] = 2;
+    for (let i = 100; i < 160; i++) other.moves[i * 4] = 2;
     expect(run(vm, rbf, meta, other).faithful).toBe(false);
     // two whole rounds in the simulator: slow when the machine is busy
   }, 60000);

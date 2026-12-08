@@ -75,12 +75,12 @@ impl Game {
             let st = self.vm.run_until(step);
             assert!(!matches!(st, RunState::Error(_)), "VM error at {step}: {st:?}");
             let ticks = self.num("rp_n") as usize;
-            if ticks * 6 < self.moves.len() {
+            if ticks * 4 < self.moves.len() {
                 self.moves.clear();
             }
-            if ticks * 6 > self.moves.len() {
+            if ticks * 4 > self.moves.len() {
                 self.moves.extend(self.arr("rp_v"));
-                assert_eq!(self.moves.len(), ticks * 6, "every tick was seen");
+                assert_eq!(self.moves.len(), ticks * 4, "every tick was seen");
             }
             if let Some(dir) = &self.frames {
                 while self.vm.time() >= self.next_png {
@@ -286,8 +286,10 @@ impl Bot {
         // the item: the net when a fish is close to the hook, what a chest gave at once
         let item = g.arr("p_it")[p];
         let near = (0..4).any(|i| st[i] == 0.0 && kind[i] <= 3.0 && (fx[i] - hx).abs() < 24.0 && (fy[i] - 40.0 - self.depth as f32).abs() < 16.0);
-        let wants = self.items && (item >= 2.0 || item == 1.0 && near);
-        g.vm.set_button(if p == 0 { BrickButton::Left } else { BrickButton::Right }, wants && (now * 2.0).fract() < 0.5);
+        if self.items && hooked < 0.0 && (item >= 2.0 || item == 1.0 && near) && now > self.press_until + 0.3 {
+            // the sensor held down uses the item
+            self.press_until = now + 0.8;
+        }
         if hold {
             let step = self.speed * dt;
             let turn = (target - self.depth).clamp(-step, step) * 3.0;
@@ -343,9 +345,9 @@ fn bots_play_a_round() {
             let after = (g.num("tleft"), g.arr("f_x"), g.arr("p_d"), g.arr("p_sc"), g.num("frames"), g.vm.lcd().as_bytes().to_vec());
             assert!(before == after, "the game stands still while paused");
             g.press_center(at + 3.0);
-            g.run(at + 3.4);
+            g.run(at + 3.8);
             let (tl, d) = (g.num("tleft"), g.arr("p_d"));
-            assert!(tl < before.0 && tl > before.0 - 0.6, "the clock goes on where it stopped: {} -> {tl}", before.0);
+            assert!(tl < before.0 && tl > before.0 - 1.0, "the clock goes on where it stopped: {} -> {tl}", before.0);
             assert!((0..2).all(|p| (d[p] - before.2[p]).abs() < 12.0), "hooks stay where they were: {:?} -> {d:?}", before.2);
             assert!(!g.shows("暫停", 65, 44, 2), "pause sign gone");
         }
@@ -455,7 +457,7 @@ fn bots_play_a_round() {
     // (what a net caught is not in the log: at most 4 fish each)
     assert!((0..2).all(|p| fish[p] <= n[p] && n[p] <= fish[p] + 4.0), "the events add up to the fish that were landed: {fish:?} {n:?}");
     assert!(kinds[6] > 0, "the shark is in the log: {kinds:?}");
-    assert!(kinds[12] == 2, "both threw the net: {kinds:?}");
+    assert!(kinds[12] >= 1 && kinds[9] + kinds[10] >= 1, "a net was thrown and a chest's item used: {kinds:?}");
     if let Some(dir) = &g.frames {
         std::fs::write(dir.join("qr.png"), g.vm.lcd().to_png(4)).unwrap();
         std::fs::write(dir.join("link.txt"), &link).unwrap();
@@ -506,14 +508,14 @@ fn bots_play_a_round() {
     let moves = g.moves.clone();
     let rec = decode_replay(&words);
     eprintln!("full replay: {} numbers = {} bytes on {pages} pages (numbers per channel: {:?})", rec.words, rec.words * 10 / 8, rec.lens);
-    assert_eq!(rec.kinds, [0, 0, 1, 1, 1, 1], "two reels, two sensors, two buttons");
+    assert_eq!(rec.kinds, [0, 0, 1, 1], "two reels and two switches");
     assert_eq!(pages, rec.words.div_ceil(165));
     assert_eq!((rec.format, rec.program, rec.seed, rec.ticks, rec.check), (3, g.num("rp_prog") as u32, g.num("rp_seed") as u32, 600, g.check()));
     assert!(rec.check > 1 << 24, "all three parts are in use: {}", rec.check);
     assert_eq!(rec.moves.len(), moves.len());
     let diff: Vec<(usize, usize, f32, f32)> = rec.moves.iter().zip(&moves).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (a, b))| (i / 4, i % 4, *a, *b)).take(12).collect();
     assert!(rec.moves == moves, "the decoded moves are the recorded ones; first differences (tick, channel, decoded, seen): {diff:?}");
-    assert!(moves.chunks(6).any(|m| m[0] != 0.0) && moves.chunks(6).any(|m| m[1] != 0.0) && moves.chunks(6).any(|m| m[2] == 1.0));
+    assert!(moves.chunks(4).any(|m| m[0] != 0.0) && moves.chunks(4).any(|m| m[1] != 0.0) && moves.chunks(4).any(|m| m[2] == 1.0));
     // LEFT goes back a page, DOWN returns to the result screen
     let at = g.vm.time();
     g.press(BrickButton::Left, at + 0.2);
@@ -571,7 +573,7 @@ fn bots_play_a_round() {
     );
     // other moves give another round (the check value on the pages would not fit)
     let mut other = rec.moves.clone();
-    for m in other.chunks_mut(6).skip(100).take(60) {
+    for m in other.chunks_mut(4).skip(100).take(60) {
         m[0] = 2.0;
     }
     let mut r = Game::replaying(rec.seed, &other);
@@ -660,7 +662,7 @@ fn settings_change_the_round() {
 
     // the replay: same seed, same moves -> same settings, same round
     let (seed, moves) = (g.num("rp_seed") as u32, g.moves.clone());
-    assert_eq!(moves.len(), 300 * 6);
+    assert_eq!(moves.len(), 300 * 4);
     let mut r = Game::replaying(seed, &moves);
     assert!(r.run_while(60.0, |r| r.num("rp_n") == 300.0), "the replay reaches the end of the round");
     let at = r.vm.time();
@@ -728,34 +730,47 @@ fn things_in_the_water() {
     assert_eq!(events(&g).last(), Some(&(7, 0)));
     calm(&mut g);
 
-    // P1's button (LEFT) throws the net the round starts with: both fish near the hook are
+    // P1's sensor held down throws the net the round starts with: both fish near the hook are
     // landed at once (1 + 2 points), the boot is left in the water
-    let button = |g: &mut Game, b: BrickButton| {
+    let hold = |g: &mut Game, p: usize| {
         let at = g.vm.time();
-        g.vm.set_button(b, true);
-        g.run(at + 0.25);
-        g.vm.set_button(b, false);
-        g.run(at + 0.5);
+        g.vm.set_touch(TOUCH[p], true);
+        g.run(at + 0.85);
+        g.vm.set_touch(TOUCH[p], false);
+        g.run(at + 1.1);
     };
     let hook_y = 40.0 + g.arr("p_d")[0];
     g.set_arr("p_it", &[1.0, 1.0]);
     g.put(0, 0.0, 30.0, hook_y - 10.0, 2.0);
     g.put(1, 1.0, 60.0, hook_y + 12.0, 2.0);
-    g.put(2, 4.0, 44.0, hook_y, 2.0);
+    g.put(2, 4.0, 68.0, hook_y, 2.0);
     g.put(3, 1.0, 100.0, hook_y, 2.0);
     let before = (g.arr("p_sc")[0], g.arr("p_n")[0], g.arr("p_cb")[0]);
-    button(&mut g, BrickButton::Left);
+    // a short press is only a strike
+    g.vm.set_touch(TOUCH[0], true);
+    let at = g.vm.time();
+    g.run(at + 0.3);
+    g.vm.set_touch(TOUCH[0], false);
+    g.run(at + 0.8);
+    assert_eq!(g.arr("p_it")[0], 1.0);
+    hold(&mut g, 0);
     assert_eq!((g.arr("p_sc")[0], g.arr("p_n")[0], g.arr("p_cb")[0]), (before.0 + 3.0, before.1 + 2.0, before.2 + 1.0), "the net landed two fish");
     assert_eq!((g.arr("f_st"), g.arr("p_it"), events(&g).last()), (vec![-1.0, -1.0, 0.0, 0.0], vec![0.0, 1.0], Some(&(12, 0))), "boot and far fish stay; the net is gone");
-    // the button without an item does nothing; P2's button (RIGHT) into an empty sea: 撒空
+    // P2's net into an empty sea: 撒空; the brick's buttons do nothing
     calm(&mut g);
     let n = events(&g).len();
-    button(&mut g, BrickButton::Left);
-    assert_eq!(events(&g).len(), n);
-    button(&mut g, BrickButton::Right);
+    for b in [BrickButton::Left, BrickButton::Right] {
+        let at = g.vm.time();
+        g.vm.set_button(b, true);
+        g.run(at + 0.3);
+        g.vm.set_button(b, false);
+        g.run(at + 0.5);
+    }
+    assert_eq!((events(&g).len(), g.arr("p_it")), (n, vec![0.0, 1.0]));
+    hold(&mut g, 1);
     assert_eq!((g.arr("p_it"), g.arr("p_popv")[1], g.arr("p_sc")[1], events(&g).last()), (vec![0.0, 0.0], -6.0, 0.0, Some(&(12, 1))));
 
-    // the chest from the sea bed: 2 points and an item, used with the button when P1 likes.
+    // the chest from the sea bed: 2 points and an item, used by holding the sensor when P1 likes.
     let mut tangled = false;
     let mut doubled = false;
     // P2's hook hangs at depth 30 meanwhile
@@ -771,7 +786,7 @@ fn things_in_the_water() {
         let item = g.arr("p_it")[0];
         assert!(item == 2.0 || item == 3.0, "an item from the chest: {item}");
         calm(&mut g);
-        // nothing happens until the button is pressed; P2 holds a fish meanwhile
+        // nothing happens until the sensor is held down; P2 holds a fish meanwhile
         g.put(1, 1.0, 134.0, 60.0, 5.0);
         g.poke("f_st", 1, 2.0);
         g.poke("p_f", 1, 1.0);
@@ -781,14 +796,15 @@ fn things_in_the_water() {
         g.run(at + 0.6);
         assert!(g.arr("p_stun")[1] == 0.0 && g.arr("p_dbl")[0] == 0.0 && g.arr("p_f")[1] == 1.0, "stun {:?} dbl {:?} p_f {:?} f_st {:?} p_d {:?}", g.arr("p_stun"), g.arr("p_dbl"), g.arr("p_f"), g.arr("f_st"), g.arr("p_d"));
         assert!(g.shows(if item == 2.0 { "纏" } else { "倍" }, 28, 13, 1), "the item is shown next to P1's rod\n{}", g.vm.lcd().to_ascii());
-        button(&mut g, BrickButton::Left);
+        hold(&mut g, 0);
         assert_eq!(g.arr("p_it")[0], 0.0, "used");
+        assert_eq!((g.arr("p_bon")[0], g.arr("p_bc")[0]), (0.0, 0.0), "the hold that used the item is not bait");
         if item == 2.0 {
             // P2's line is tangled: its fish is gone, no strike and no item for 4 seconds
             assert_eq!(events(&g).last(), Some(&(9, 0)));
             assert!(g.arr("p_stun")[1] > 3.0 && g.arr("p_f")[1] == -1.0 && g.arr("p_popv")[1] == -4.0, "tangled");
             g.poke("p_it", 1, 3.0);
-            button(&mut g, BrickButton::Right);
+            hold(&mut g, 1);
             assert_eq!((g.arr("p_it")[1], g.arr("p_dbl")[1]), (3.0, 0.0), "a tangled player cannot use an item");
             g.poke("p_it", 1, 0.0);
             tangled = true;
@@ -818,9 +834,12 @@ fn things_in_the_water() {
     let at = g.vm.time();
     g.run(at + 0.3);
 
-    // bait: P1's sensor held down with an empty hook. After 0.6 s the fish nearby come to the
+    // bait: P1's sensor held down with an empty hook and no item. After 0.6 s the fish nearby come to the
     // hook's depth; a boot and a fish far away do not. 3 s at most, then 8 s without.
     g.set_arr("p_f", &[-1.0, -1.0]);
+    g.set_arr("p_it", &[0.0, 0.0]);
+    g.set_arr("p_bc", &[0.0, 0.0]);
+    g.set_arr("p_ba", &[0.0, 0.0]);
     let hook_y = 40.0 + g.arr("p_d")[0];
     g.put(0, 2.0, 10.0, hook_y + 40.0, 3.0);
     g.put(1, 4.0, 60.0, hook_y + 40.0, 1.0);
@@ -932,12 +951,11 @@ fn the_brick_plays_p2() {
     // test saw are the brick's own, written over them after the recorder took its sample.)
     let seed = g.num("rp_seed") as u32;
     let mut moves = g.moves.clone();
-    assert!(moves.chunks(6).any(|m| m[1] != 0.0) && moves.chunks(6).any(|m| m[3] == 1.0), "the brick moved its hook and struck");
-    assert!(moves.chunks(6).any(|m| m[5] == 1.0), "the brick used its item");
-    for m in moves.chunks_mut(6) {
+    assert!(moves.chunks(4).any(|m| m[1] != 0.0) && moves.chunks(4).any(|m| m[3] == 1.0), "the brick moved its hook and struck");
+    assert!(events(&g).contains(&(12, 1)), "the brick threw its net");
+    for m in moves.chunks_mut(4) {
         m[1] = 0.0;
         m[3] = 0.0;
-        m[5] = 0.0;
     }
     let mut r = Game::replaying(seed, &moves);
     assert!(r.run_while(80.0, |r| r.num("rp_n") == 600.0), "the replay reaches the end of the round");

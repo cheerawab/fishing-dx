@@ -10,12 +10,13 @@
 # Landing fish one after the other without losing one gives extra points (up to +3).
 # Watch the shark: it eats the fish on your hook. The jellyfish stings every line it
 # drifts into: reel in above it. An old boot costs 3 points.
-# Items: every player has one item, shown next to the rod, and uses it with a button of the
-# brick (P1 LEFT, P2 RIGHT). A round starts with a net (lands every fish near the hook at
+# Items: every player has one item, shown next to the rod, and uses it by holding the touch
+# sensor down for 0.6 s with an empty hook. A round starts with a net (lands every fish near the hook at
 # once). A treasure chest from the sea bed gives a new item: tangle the other player's line
 # for 4 seconds, or double points for 8 seconds.
-# Bait: hold the touch sensor down (empty hook) and the fish nearby come to the hook's depth,
-# for at most 3 seconds, then the bait needs 8 seconds.
+# Bait: without an item, holding the sensor down is bait: the fish nearby come to the hook's
+# depth, for at most 3 seconds, then the bait needs 8 seconds.
+# The buttons of the brick do nothing in a round but CENTER (pause).
 # One player can play against the brick (settings).
 # On the title screen RIGHT opens the settings and LEFT a tutorial for one player.
 # CENTER starts a round, pauses it and leaves the result screen. DOWN on the result screen
@@ -71,9 +72,10 @@ var p_pw = [0, 0]
 # fish landed in a row (the streak), seconds of double points left (from a chest)
 var p_cb = [0, 0]
 var p_dbl = [0, 0]
-# the brick button of each player (P1 LEFT, P2 RIGHT) and what it was a tick before
-var p_btn = [0, 0]
-var p_bpr = [1, 1]
+# 1 = this hold of the sensor has used the item (no bait until it is let go)
+var p_bpr = [0, 0]
+# 1 = the brick as P2 uses its item now
+var c_it = 0
 # the item: 0 none, 1 net, 2 tangle, 3 double; seconds the thrown net is still shown
 var p_it = [1, 1]
 var p_net = [0, 0]
@@ -159,8 +161,6 @@ var o_top = 0
 # what read_in() found: degrees of the two reels, the two sensors (1 = pressed)
 var in_m = [0, 0]
 var in_t = [0, 0]
-# the LEFT and the RIGHT button of the brick (1 = pressed)
-var in_b = [0, 0]
 var o_row = 0
 var o_go = 0
 var o_y = 0
@@ -332,7 +332,7 @@ def reset_players():
         p_prev[n1] = 1
         p_cb[n1] = 0
         p_dbl[n1] = 0
-        p_bpr[n1] = 1
+        p_bpr[n1] = 0
         p_it[n1] = 1
         p_net[n1] = 0
         p_hold[n1] = 0
@@ -394,7 +394,6 @@ def read_in():
         else:
             in_m[n3] = motor.D.degrees
         in_t[n3] = 0
-        in_b[n3] = 0
         if o_t[n3] == 0:
             if touch(1).pressed:
                 in_t[n3] = 1
@@ -408,10 +407,6 @@ def read_in():
             if touch(4).pressed:
                 in_t[n3] = 1
         n3 = n3 + 1
-    if button.left:
-        in_b[0] = 1
-    if button.right:
-        in_b[1] = 1
 
 # player p's reel: pulled with power pw by what is on the hook, 0 = free
 def reel(p, pw):
@@ -523,17 +518,21 @@ def player(p):
     p_dbl[p] = max(p_dbl[p] - dt, 0)
     p_net[p] = max(p_net[p] - dt, 0)
     p_bc[p] = max(p_bc[p] - dt, 0)
-    # the brick button uses the item
-    if p_btn[p] == 1 and p_bpr[p] == 0 and p_it[p] > 0 and p_stun[p] <= 0:
-        use_item(p)
-    p_bpr[p] = p_btn[p]
-    # the sensor held down with an empty hook for 0.6 s: bait, for 3 s at most, then 8 s without
+    # the sensor held down with an empty hook for 0.6 s: the item; without an item it is bait,
+    # for 3 s at most, then 8 s without
     if p_tch[p] == 1 and p_f[p] < 0 and p_stun[p] <= 0:
         p_hold[p] = p_hold[p] + 1
     else:
         p_hold[p] = 0
+        p_bpr[p] = 0
+    if p_it[p] > 0 and p_stun[p] <= 0:
+        if p_hold[p] == 6:
+            p_bpr[p] = 1
+            use_item(p)
+        elif p == 1 and c_it == 1:
+            use_item(p)
     p_bon[p] = 0
-    if p_hold[p] >= 6 and p_bc[p] <= 0:
+    if p_hold[p] >= 6 and p_bc[p] <= 0 and p_bpr[p] == 0:
         p_bon[p] = 1
         p_ba[p] = p_ba[p] + dt
         bait()
@@ -716,7 +715,7 @@ def jelly_step():
 # last 4 seconds), tangle when P1 has a catch, double at once. It does not use bait.
 def cpu():
     rp_v[3] = 0
-    rp_v[5] = 0
+    c_it = 0
     if p_it[1] == 1:
         c_b = 0
         c_i = 0
@@ -725,12 +724,12 @@ def cpu():
                 c_b = c_b + 1
             c_i = c_i + 1
         if c_b >= 2 or c_b >= 1 and tleft < 4:
-            rp_v[5] = 1
+            c_it = 1
     elif p_it[1] == 2:
         if p_f[0] >= 0 and p_d[0] < 40:
-            rp_v[5] = 1
+            c_it = 1
     elif p_it[1] == 3:
-        rp_v[5] = 1
+        c_it = 1
     if p_f[1] >= 0:
         # reel in: slower with a heavy catch, hardly while it thrashes
         c_a = 5 - k_pw[f_k[p_f[1]]] / 8
@@ -1107,13 +1106,13 @@ def tutor_text():
         screen.text("鯊魚會吃掉鉤上的魚", 5, 90)
         screen.text("看到驚嘆號就快收線", 5, 102)
     elif t_s == 8:
-        screen.text("道具在釣竿旁，按主機左鍵用", 5, 90)
+        screen.text("道具在釣竿旁，按住感測器使用", 5, 90)
         screen.text("網：把鉤子附近的魚全撈起", 5, 102)
     elif t_s == 9:
-        screen.text("寶箱裡有新道具，一樣按左鍵", 5, 90)
+        screen.text("寶箱裡有新道具，一樣按住使用", 5, 90)
         screen.text("纏：纏住對手　倍：分數加倍", 5, 102)
     elif t_s == 10:
-        screen.text("按住感測器是誘餌", 5, 90)
+        screen.text("沒有道具時，按住是誘餌", 5, 90)
         screen.text("附近的魚會游到鉤子的深度", 5, 102)
     else:
         screen.text("最後 15 秒分數加倍", 5, 90)
@@ -1147,7 +1146,7 @@ def tutor_step(n):
         sh_t = 0.5
     sfx = 2
 
-# Tutorial: P1 practises with its reel, sensor and button (LEFT), one thing per step. The first three steps go
+# Tutorial: P1 practises with its reel and sensor, one thing per step. The first three steps go
 # on by themselves when done; RIGHT is the next step, CENTER leaves. Nothing is recorded.
 def tutorial():
     wait until not button.left
@@ -1170,7 +1169,6 @@ def tutorial():
         rp_v[0] = min(max(zc - t_x, -60), 60)
         t_x = zc
         p_tch[0] = in_t[0]
-        p_btn[0] = in_b[0]
         # the sea is empty but for the one thing of this step, which keeps coming
         n1 = 0
         repeat 4:
@@ -1600,8 +1598,6 @@ forever:
             cpu()
         p_tch[0] = rp_v[2]
         p_tch[1] = rp_v[3]
-        p_btn[0] = rp_v[4]
-        p_btn[1] = rp_v[5]
         frames = frames + tk_draw
         tleft = round_s - rp_n * 0.1
         if tleft <= 15 and mult == 1:

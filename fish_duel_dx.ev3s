@@ -10,12 +10,13 @@
 # Landing fish one after the other without losing one gives extra points (up to +3).
 # Watch the shark: it eats the fish on your hook. The jellyfish stings every line it
 # drifts into: reel in above it. An old boot costs 3 points.
-# Items: every player has one item, shown next to the rod, and uses it with a button of the
-# brick (P1 LEFT, P2 RIGHT). A round starts with a net (lands every fish near the hook at
+# Items: every player has one item, shown next to the rod, and uses it by holding the touch
+# sensor down for 0.6 s with an empty hook. A round starts with a net (lands every fish near the hook at
 # once). A treasure chest from the sea bed gives a new item: tangle the other player's line
 # for 4 seconds, or double points for 8 seconds.
-# Bait: hold the touch sensor down (empty hook) and the fish nearby come to the hook's depth,
-# for at most 3 seconds, then the bait needs 8 seconds.
+# Bait: without an item, holding the sensor down is bait: the fish nearby come to the hook's
+# depth, for at most 3 seconds, then the bait needs 8 seconds.
+# The buttons of the brick do nothing in a round but CENTER (pause).
 # One player can play against the brick (settings).
 # On the title screen RIGHT opens the settings and LEFT a tutorial for one player.
 # CENTER starts a round, pauses it and leaves the result screen. DOWN on the result screen
@@ -68,9 +69,10 @@ var p_pw = [0, 0]
 # fish landed in a row (the streak), seconds of double points left (from a chest)
 var p_cb = [0, 0]
 var p_dbl = [0, 0]
-# the brick button of each player (P1 LEFT, P2 RIGHT) and what it was a tick before
-var p_btn = [0, 0]
-var p_bpr = [1, 1]
+# 1 = this hold of the sensor has used the item (no bait until it is let go)
+var p_bpr = [0, 0]
+# 1 = the brick as P2 uses its item now
+var c_it = 0
 # the item: 0 none, 1 net, 2 tangle, 3 double; seconds the thrown net is still shown
 var p_it = [1, 1]
 var p_net = [0, 0]
@@ -132,7 +134,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 47526
+var rp_prog = 63081
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -144,38 +146,34 @@ var rp_c2 = 0
 var rp_pages = 0
 var rp_page = 0
 var rp_show = 0
-# the moves of a replay: 6 numbers per tick, in the order of the channels:
+# the moves of a replay: 4 numbers per tick, in the order of the channels:
 #   0: reel in_m[0], 3 per step
 #   1: reel in_m[1], 3 per step
 #   2: switch in_t[0] == 1
 #   3: switch in_t[1] == 1
-#   4: switch in_b[0] == 1
-#   5: switch in_b[1] == 1
 var rp_log = []
 # per channel: this tick's steps (or 0 / 1), position in steps, reading at position 0,
 # switch seen pressed since the last tick, kind (0 = steps, 1 = switch)
-var rp_v = [0, 0, 0, 0, 0, 0]
-var rp_x = [0, 0, 0, 0, 0, 0]
-var rp_o = [0, 0, 0, 0, 0, 0]
-var rp_l = [0, 0, 0, 0, 0, 0]
-var rp_kind = [0, 0, 1, 1, 1, 1]
+var rp_v = [0, 0, 0, 0]
+var rp_x = [0, 0, 0, 0]
+var rp_o = [0, 0, 0, 0]
+var rp_l = [0, 0, 0, 0]
+var rp_kind = [0, 0, 1, 1]
 var rp_p2 = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
 # per stream (one per channel, then all together): bits not yet written, their number,
 # numbers written
-var rp_acc = [0, 0, 0, 0, 0, 0, 0]
-var rp_nb = [0, 0, 0, 0, 0, 0, 0]
-var rp_len = [0, 0, 0, 0, 0, 0, 0]
+var rp_acc = [0, 0, 0, 0, 0]
+var rp_nb = [0, 0, 0, 0, 0]
+var rp_len = [0, 0, 0, 0, 0]
 # per channel: last value, ticks without change, sum and number of the last changes
-var rp_prev = [0, 0, 0, 0, 0, 0]
-var rp_run = [0, 0, 0, 0, 0, 0]
-var rp_a = [0, 0, 0, 0, 0, 0]
-var rp_cn = [0, 0, 0, 0, 0, 0]
+var rp_prev = [0, 0, 0, 0]
+var rp_run = [0, 0, 0, 0]
+var rp_a = [0, 0, 0, 0]
+var rp_cn = [0, 0, 0, 0]
 var rp_s0 = []
 var rp_s1 = []
 var rp_s2 = []
 var rp_s3 = []
-var rp_s4 = []
-var rp_s5 = []
 var rp_w = []
 var zi = 0
 var zw = 0
@@ -221,8 +219,6 @@ var o_top = 0
 # what read_in() found: degrees of the two reels, the two sensors (1 = pressed)
 var in_m = [0, 0]
 var in_t = [0, 0]
-# the LEFT and the RIGHT button of the brick (1 = pressed)
-var in_b = [0, 0]
 var o_row = 0
 var o_go = 0
 var o_y = 0
@@ -936,7 +932,7 @@ def reset_players():
         p_prev[n1] = 1
         p_cb[n1] = 0
         p_dbl[n1] = 0
-        p_bpr[n1] = 1
+        p_bpr[n1] = 0
         p_it[n1] = 1
         p_net[n1] = 0
         p_hold[n1] = 0
@@ -998,7 +994,6 @@ def read_in():
         else:
             in_m[n3] = motor.D.degrees
         in_t[n3] = 0
-        in_b[n3] = 0
         if o_t[n3] == 0:
             if touch(1).pressed:
                 in_t[n3] = 1
@@ -1011,10 +1006,6 @@ def read_in():
         elif touch(4).pressed:
             in_t[n3] = 1
         n3 = n3 + 1
-    if button.left:
-        in_b[0] = 1
-    if button.right:
-        in_b[1] = 1
 
 # player p's reel: pulled with power pw by what is on the hook, 0 = free
 def reel(p, pw):
@@ -1125,17 +1116,21 @@ def player(p):
     p_dbl[p] = max(p_dbl[p] - dt, 0)
     p_net[p] = max(p_net[p] - dt, 0)
     p_bc[p] = max(p_bc[p] - dt, 0)
-    # the brick button uses the item
-    if p_btn[p] == 1 and p_bpr[p] == 0 and p_it[p] > 0 and p_stun[p] <= 0:
-        use_item(p)
-    p_bpr[p] = p_btn[p]
-    # the sensor held down with an empty hook for 0.6 s: bait, for 3 s at most, then 8 s without
+    # the sensor held down with an empty hook for 0.6 s: the item; without an item it is bait,
+    # for 3 s at most, then 8 s without
     if p_tch[p] == 1 and p_f[p] < 0 and p_stun[p] <= 0:
         p_hold[p] = p_hold[p] + 1
     else:
         p_hold[p] = 0
+        p_bpr[p] = 0
+    if p_it[p] > 0 and p_stun[p] <= 0:
+        if p_hold[p] == 6:
+            p_bpr[p] = 1
+            use_item(p)
+        elif p == 1 and c_it == 1:
+            use_item(p)
     p_bon[p] = 0
-    if p_hold[p] >= 6 and p_bc[p] <= 0:
+    if p_hold[p] >= 6 and p_bc[p] <= 0 and p_bpr[p] == 0:
         p_bon[p] = 1
         p_ba[p] = p_ba[p] + dt
         bait()
@@ -1318,7 +1313,7 @@ def jelly_step():
 # last 4 seconds), tangle when P1 has a catch, double at once. It does not use bait.
 def cpu():
     rp_v[3] = 0
-    rp_v[5] = 0
+    c_it = 0
     if p_it[1] == 1:
         c_b = 0
         c_i = 0
@@ -1327,12 +1322,12 @@ def cpu():
                 c_b = c_b + 1
             c_i = c_i + 1
         if c_b >= 2 or c_b >= 1 and tleft < 4:
-            rp_v[5] = 1
+            c_it = 1
     elif p_it[1] == 2:
         if p_f[0] >= 0 and p_d[0] < 40:
-            rp_v[5] = 1
+            c_it = 1
     elif p_it[1] == 3:
-        rp_v[5] = 1
+        c_it = 1
     if p_f[1] >= 0:
         # reel in: slower with a heavy catch, hardly while it thrashes
         c_a = 5 - k_pw[f_k[p_f[1]]] / 8
@@ -1709,13 +1704,13 @@ def tutor_text():
         screen.text("鯊魚會吃掉鉤上的魚", 5, 90)
         screen.text("看到驚嘆號就快收線", 5, 102)
     elif t_s == 8:
-        screen.text("道具在釣竿旁，按主機左鍵用", 5, 90)
+        screen.text("道具在釣竿旁，按住感測器使用", 5, 90)
         screen.text("網：把鉤子附近的魚全撈起", 5, 102)
     elif t_s == 9:
-        screen.text("寶箱裡有新道具，一樣按左鍵", 5, 90)
+        screen.text("寶箱裡有新道具，一樣按住使用", 5, 90)
         screen.text("纏：纏住對手　倍：分數加倍", 5, 102)
     elif t_s == 10:
-        screen.text("按住感測器是誘餌", 5, 90)
+        screen.text("沒有道具時，按住是誘餌", 5, 90)
         screen.text("附近的魚會游到鉤子的深度", 5, 102)
     else:
         screen.text("最後 15 秒分數加倍", 5, 90)
@@ -1749,7 +1744,7 @@ def tutor_step(n):
         sh_t = 0.5
     sfx = 2
 
-# Tutorial: P1 practises with its reel, sensor and button (LEFT), one thing per step. The first three steps go
+# Tutorial: P1 practises with its reel and sensor, one thing per step. The first three steps go
 # on by themselves when done; RIGHT is the next step, CENTER leaves. Nothing is recorded.
 def tutorial():
     wait until not button.left
@@ -1772,7 +1767,6 @@ def tutorial():
         rp_v[0] = min(max(zc - t_x, -60), 60)
         t_x = zc
         p_tch[0] = in_t[0]
-        p_btn[0] = in_b[0]
         # the sea is empty but for the one thing of this step, which keeps coming
         n1 = 0
         repeat 4:
@@ -2027,7 +2021,7 @@ def rnd(lo, hi):
     rnd_x = (rnd_x * 75 + 74) % 65537
     r = lo + floor(rnd_x * (hi - lo + 1) / 65537)
 
-# number w is added to stream c (6 = rp_w)
+# number w is added to stream c (4 = rp_w)
 def rp_out(c, w):
     zi = rp_len[c]
     rp_len[c] = zi + 1
@@ -2051,16 +2045,6 @@ def rp_out(c, w):
             rp_s3[zi] = w
         else:
             rp_s3.append(w)
-    elif c == 4:
-        if zi < len(rp_s4):
-            rp_s4[zi] = w
-        else:
-            rp_s4.append(w)
-    elif c == 5:
-        if zi < len(rp_s5):
-            rp_s5[zi] = w
-        else:
-            rp_s5.append(w)
     elif zi < len(rp_w):
         rp_w[zi] = w
     else:
@@ -2135,13 +2119,13 @@ def rp_switch(c, s):
 # a new recording
 def rp_start():
     zc = 0
-    repeat 7:
+    repeat 5:
         rp_acc[zc] = 0
         rp_nb[zc] = 0
         rp_len[zc] = 0
         zc = zc + 1
     zc = 0
-    repeat 6:
+    repeat 4:
         rp_prev[zc] = 0
         rp_run[zc] = 0
         rp_a[zc] = 4
@@ -2168,8 +2152,6 @@ def tick():
     tk = tk + 1
     rp_l[2] = 0
     rp_l[3] = 0
-    rp_l[4] = 0
-    rp_l[5] = 0
     while timer(1) < tk * 0.1 + tk_off:
         if rp_mode == 0:
             read_in()
@@ -2177,10 +2159,6 @@ def tick():
                 rp_l[2] = 1
             if in_t[1] == 1:
                 rp_l[3] = 1
-            if in_b[0] == 1:
-                rp_l[4] = 1
-            if in_b[1] == 1:
-                rp_l[5] = 1
         wait 0.004
     # a brick that cannot keep up shows every second picture; far behind, the clock gives way
     tk_lag = timer(1) - tk * 0.1 - tk_off
@@ -2209,18 +2187,10 @@ def rp_sample():
             rp_l[3] = 1
         rp_v[3] = rp_l[3]
         rp_switch(3, rp_v[3])
-        if in_b[0] == 1:
-            rp_l[4] = 1
-        rp_v[4] = rp_l[4]
-        rp_switch(4, rp_v[4])
-        if in_b[1] == 1:
-            rp_l[5] = 1
-        rp_v[5] = rp_l[5]
-        rp_switch(5, rp_v[5])
     else:
         zc = 0
-        repeat 6:
-            rp_v[zc] = rp_log[rp_n * 6 + zc]
+        repeat 4:
+            rp_v[zc] = rp_log[rp_n * 4 + zc]
             zc = zc + 1
     rp_x[0] = rp_x[0] + rp_v[0]
     rp_x[1] = rp_x[1] + rp_v[1]
@@ -2229,8 +2199,6 @@ def rp_sample():
     rp_mix(rp_v[1] + 64)
     rp_mix(rp_v[2] + 64)
     rp_mix(rp_v[3] + 64)
-    rp_mix(rp_v[4] + 64)
-    rp_mix(rp_v[5] + 64)
     rp_n = rp_n + 1
 
 # mixes a whole number 0..4000 into the check number: three sums modulo three primes below
@@ -2258,7 +2226,7 @@ def rp_finish(check):
     rp_check[2] = rp_c2
     if rp_mode == 0:
         zc = 0
-        repeat 6:
+        repeat 4:
             if rp_run[zc] > 0:
                 rp_eg(zc, rp_run[zc], 2)
             if rp_nb[zc] > 0:
@@ -2267,62 +2235,49 @@ def rp_finish(check):
 
 # header and streams -> rp_w, rp_pages
 def rp_pack():
-    rp_acc[6] = 0
-    rp_nb[6] = 0
-    rp_len[6] = 0
-    rp_bits(6, 3, 4)
-    rp_bits(6, floor(rp_prog / 256), 8)
-    rp_bits(6, rp_prog % 256, 8)
-    rp_bits(6, floor(rp_seed / 256), 8)
-    rp_bits(6, rp_seed % 256, 8)
-    rp_bits(6, rp_n, 12)
-    rp_bits(6, rp_check[0], 12)
-    rp_bits(6, rp_check[1], 12)
-    rp_bits(6, rp_check[2], 12)
-    rp_bits(6, 6, 4)
-    rp_bits(6, rp_kind[0], 2)
-    rp_bits(6, rp_len[0], 10)
-    rp_bits(6, rp_kind[1], 2)
-    rp_bits(6, rp_len[1], 10)
-    rp_bits(6, rp_kind[2], 2)
-    rp_bits(6, rp_len[2], 10)
-    rp_bits(6, rp_kind[3], 2)
-    rp_bits(6, rp_len[3], 10)
-    rp_bits(6, rp_kind[4], 2)
-    rp_bits(6, rp_len[4], 10)
-    rp_bits(6, rp_kind[5], 2)
-    rp_bits(6, rp_len[5], 10)
+    rp_acc[4] = 0
+    rp_nb[4] = 0
+    rp_len[4] = 0
+    rp_bits(4, 3, 4)
+    rp_bits(4, floor(rp_prog / 256), 8)
+    rp_bits(4, rp_prog % 256, 8)
+    rp_bits(4, floor(rp_seed / 256), 8)
+    rp_bits(4, rp_seed % 256, 8)
+    rp_bits(4, rp_n, 12)
+    rp_bits(4, rp_check[0], 12)
+    rp_bits(4, rp_check[1], 12)
+    rp_bits(4, rp_check[2], 12)
+    rp_bits(4, 4, 4)
+    rp_bits(4, rp_kind[0], 2)
+    rp_bits(4, rp_len[0], 10)
+    rp_bits(4, rp_kind[1], 2)
+    rp_bits(4, rp_len[1], 10)
+    rp_bits(4, rp_kind[2], 2)
+    rp_bits(4, rp_len[2], 10)
+    rp_bits(4, rp_kind[3], 2)
+    rp_bits(4, rp_len[3], 10)
+    rp_bits(4, 0, 4)
     zc = 0
     zn = rp_len[0]
     repeat zn:
-        rp_out(6, rp_s0[zc])
+        rp_out(4, rp_s0[zc])
         zc = zc + 1
     zc = 0
     zn = rp_len[1]
     repeat zn:
-        rp_out(6, rp_s1[zc])
+        rp_out(4, rp_s1[zc])
         zc = zc + 1
     zc = 0
     zn = rp_len[2]
     repeat zn:
-        rp_out(6, rp_s2[zc])
+        rp_out(4, rp_s2[zc])
         zc = zc + 1
     zc = 0
     zn = rp_len[3]
     repeat zn:
-        rp_out(6, rp_s3[zc])
+        rp_out(4, rp_s3[zc])
         zc = zc + 1
-    zc = 0
-    zn = rp_len[4]
-    repeat zn:
-        rp_out(6, rp_s4[zc])
-        zc = zc + 1
-    zc = 0
-    zn = rp_len[5]
-    repeat zn:
-        rp_out(6, rp_s5[zc])
-        zc = zc + 1
-    rp_pages = floor((rp_len[6] + 164) / 165)
+    rp_pages = floor((rp_len[4] + 164) / 165)
 
 # ---- big QR code (version 10, 57 x 57 squares of 2 x 2 pixels) of page pg
 # pair i = number v (0..1295): its 11 bits are added to the data codewords
@@ -2396,7 +2351,7 @@ def make_qx(pg):
     qi = 0
     repeat 165:
         qq = 0
-        if pg * 165 + qi < rp_len[6]:
+        if pg * 165 + qi < rp_len[4]:
             qq = rp_w[pg * 165 + qi]
         qx_pair(2 + qi, qq)
         qi = qi + 1
@@ -2638,8 +2593,6 @@ forever:
             cpu()
         p_tch[0] = rp_v[2]
         p_tch[1] = rp_v[3]
-        p_btn[0] = rp_v[4]
-        p_btn[1] = rp_v[5]
         frames = frames + tk_draw
         tleft = round_s - rp_n * 0.1
         if tleft <= 15 and mult == 1:

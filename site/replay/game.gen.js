@@ -36,8 +36,8 @@ export function makeGame(screen, env) {
     p_pw: [0, 0],
     p_cb: [0, 0],
     p_dbl: [0, 0],
-    p_btn: [0, 0],
-    p_bpr: [1, 1],
+    p_bpr: [0, 0],
+    c_it: 0,
     p_it: [1, 1],
     p_net: [0, 0],
     p_hold: [0, 0],
@@ -87,7 +87,7 @@ export function makeGame(screen, env) {
     tk_skip: 0,
     rnd_x: 1,
     rp_mode: 0,
-    rp_prog: 47526,
+    rp_prog: 63081,
     rp_seed: 0,
     rp_n: 0,
     rp_check: [0, 0, 0],
@@ -98,25 +98,23 @@ export function makeGame(screen, env) {
     rp_page: 0,
     rp_show: 0,
     rp_log: [],
-    rp_v: [0, 0, 0, 0, 0, 0],
-    rp_x: [0, 0, 0, 0, 0, 0],
-    rp_o: [0, 0, 0, 0, 0, 0],
-    rp_l: [0, 0, 0, 0, 0, 0],
-    rp_kind: [0, 0, 1, 1, 1, 1],
+    rp_v: [0, 0, 0, 0],
+    rp_x: [0, 0, 0, 0],
+    rp_o: [0, 0, 0, 0],
+    rp_l: [0, 0, 0, 0],
+    rp_kind: [0, 0, 1, 1],
     rp_p2: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384],
-    rp_acc: [0, 0, 0, 0, 0, 0, 0],
-    rp_nb: [0, 0, 0, 0, 0, 0, 0],
-    rp_len: [0, 0, 0, 0, 0, 0, 0],
-    rp_prev: [0, 0, 0, 0, 0, 0],
-    rp_run: [0, 0, 0, 0, 0, 0],
-    rp_a: [0, 0, 0, 0, 0, 0],
-    rp_cn: [0, 0, 0, 0, 0, 0],
+    rp_acc: [0, 0, 0, 0, 0],
+    rp_nb: [0, 0, 0, 0, 0],
+    rp_len: [0, 0, 0, 0, 0],
+    rp_prev: [0, 0, 0, 0],
+    rp_run: [0, 0, 0, 0],
+    rp_a: [0, 0, 0, 0],
+    rp_cn: [0, 0, 0, 0],
     rp_s0: [],
     rp_s1: [],
     rp_s2: [],
     rp_s3: [],
-    rp_s4: [],
-    rp_s5: [],
     rp_w: [],
     zi: 0,
     zw: 0,
@@ -148,7 +146,6 @@ export function makeGame(screen, env) {
     o_top: 0,
     in_m: [0, 0],
     in_t: [0, 0],
-    in_b: [0, 0],
     o_row: 0,
     o_go: 0,
     o_y: 0,
@@ -759,7 +756,7 @@ export function makeGame(screen, env) {
         G.p_prev[G.n1] = 1;
         G.p_cb[G.n1] = 0;
         G.p_dbl[G.n1] = 0;
-        G.p_bpr[G.n1] = 1;
+        G.p_bpr[G.n1] = 0;
         G.p_it[G.n1] = 1;
         G.p_net[G.n1] = 0;
         G.p_hold[G.n1] = 0;
@@ -905,18 +902,24 @@ export function makeGame(screen, env) {
     G.p_dbl[p] = Math.max(G.p_dbl[p] - G.dt, 0);
     G.p_net[p] = Math.max(G.p_net[p] - G.dt, 0);
     G.p_bc[p] = Math.max(G.p_bc[p] - G.dt, 0);
-    if (G.p_btn[p] === 1 && G.p_bpr[p] === 0 && G.p_it[p] > 0 && G.p_stun[p] <= 0) {
-        use_item(p);
-    }
-    G.p_bpr[p] = G.p_btn[p];
     if (G.p_tch[p] === 1 && G.p_f[p] < 0 && G.p_stun[p] <= 0) {
         G.p_hold[p] = G.p_hold[p] + 1;
     }
     else {
         G.p_hold[p] = 0;
+        G.p_bpr[p] = 0;
+    }
+    if (G.p_it[p] > 0 && G.p_stun[p] <= 0) {
+        if (G.p_hold[p] === 6) {
+            G.p_bpr[p] = 1;
+            use_item(p);
+        }
+        else if (p === 1 && G.c_it === 1) {
+            use_item(p);
+        }
     }
     G.p_bon[p] = 0;
-    if (G.p_hold[p] >= 6 && G.p_bc[p] <= 0) {
+    if (G.p_hold[p] >= 6 && G.p_bc[p] <= 0 && G.p_bpr[p] === 0) {
         G.p_bon[p] = 1;
         G.p_ba[p] = G.p_ba[p] + G.dt;
         bait();
@@ -1122,7 +1125,7 @@ export function makeGame(screen, env) {
   }
   function cpu() {
     G.rp_v[3] = 0;
-    G.rp_v[5] = 0;
+    G.c_it = 0;
     if (G.p_it[1] === 1) {
         G.c_b = 0;
         G.c_i = 0;
@@ -1133,16 +1136,16 @@ export function makeGame(screen, env) {
             G.c_i = G.c_i + 1;
         }
         if (G.c_b >= 2 || G.c_b >= 1 && G.tleft < 4) {
-            G.rp_v[5] = 1;
+            G.c_it = 1;
         }
     }
     else if (G.p_it[1] === 2) {
         if (G.p_f[0] >= 0 && G.p_d[0] < 40) {
-            G.rp_v[5] = 1;
+            G.c_it = 1;
         }
     }
     else if (G.p_it[1] === 3) {
-        G.rp_v[5] = 1;
+        G.c_it = 1;
     }
     if (G.p_f[1] >= 0) {
         G.c_a = 5 - G.k_pw[G.f_k[G.p_f[1]]] / 8;
