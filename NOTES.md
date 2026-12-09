@@ -4,6 +4,17 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## The film before a round, countdown from 5
+- Owner: another 3-D film after the start is pressed, at most 5 s, then a countdown of 5 s.
+  `dive()` (4.4 s, `var s_on = 1`, tests switch it off like `i_on`): the same camera and
+  `project()`, now looking at height `i_ty`: from 80 above the water around the boat down to
+  70 below, target sinking to -45. Surface and sea bed as 3 x 3 nets, the boat without cabin,
+  the lines down to two hooks, two wire fish circling (corners in `i_fl`, `i_fh`). Jingle 15.
+  It runs after the seed is taken and before `rp_start()`, not in a replay.
+- The countdown is 5 x 10 ticks now (was 3 x 7); `director.js` COUNT = 5.0; the film of a full
+  replay has 12 s after the round (`film.js` TAIL; with 7 it ended inside the winner's show).
+- The winner's show sets `anim = timer(2)`: with `dt` capped at 0.1 s it ran slow on a slow brick.
+
 ## The opening film (3-D camera)
 - Owner asked for a film at the start with a 3-D camera move. `intro()` runs once when the
   program starts (not in a replay; `var i_on = 1`, the tests start with 0 by changing that line

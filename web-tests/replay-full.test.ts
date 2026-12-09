@@ -110,8 +110,8 @@ describe.skipIf(!existsSync(wasm))('full replay: the program plays the round aga
     const film = run(vm, rbf, meta, rec);
     expect(film.faithful).toBe(true);
     expect(film.name).toBe('fish_duel_dx');
-    // countdown 2.1 s + round 60 s + 7 s of result screen
-    expect(Math.abs(film.total - 69.1)).toBeLessThan(0.5);
+    // countdown 5 s + round 60 s + 12 s of time up, the winner's show and the result
+    expect(Math.abs(film.total - 77)).toBeLessThan(0.5);
     expect(film.frames.length).toBe(film.length * 23 * 128);
     const tones: number[] = [];
     const p = new FilmPlayer(film, (f: number) => tones.push(f));

@@ -18,7 +18,7 @@ function link(scores: number[], format: number, events: number[][]) {
   return pairs.map(pair).join('');
 }
 
-const LINK = '0F0SGY1E2V30555W8F92AKAHBHC3D3GVHCJUJSKFMJO8P0RHS6U1V3WI00000000000000000000000000000000000000';
+const LINK = '131ZH20O2V2Y4L4E525S7B7Y8P9QALEIENGMHHJIKYKZMQO1PBQTSMU0UDV3XYXZ000000000000000000000000000000';
 
 interface Shown {
   t: number;
@@ -78,8 +78,8 @@ describe('Fish Duel DX replay page', () => {
 
   it('reads the link', () => {
     const d = decode('#' + LINK);
-    expect(d.scores).toEqual([15, 28]);
-    expect(d.events.length).toBe(25);
+    expect(d.scores).toEqual([39, 71]);
+    expect(d.events.length).toBe(29);
     expect(d.events.every((e: { t: number }) => e.t >= 0 && e.t < ROUND)).toBe(true);
     expect(decode('').error).toBeDefined();
     expect(decode(LINK.slice(2)).error).toBeDefined();

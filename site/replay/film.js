@@ -7,7 +7,7 @@ const FPS = 10;
 const STRIDE = 23;
 const FRAME = STRIDE * H;
 /** seconds of film after the round: "time is up" and the result screen */
-const TAIL = 7;
+const TAIL = 12;
 const LED = ['off', 'green', 'red', 'orange'];
 
 /**

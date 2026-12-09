@@ -145,7 +145,7 @@ def game_js(src):
             i += 1
             continue
         name = m.group(1)
-        if name.startswith(("rp_", "qx_")) or name in ("tick", "make_qx", "draw_qx", "settings", "set_row", "port_name", "next_port", "vol_name", "next_vol", "intro", "project", "read_in", "reel", "tutorial", "tutor_step", "tutor_text"):
+        if name.startswith(("rp_", "qx_")) or name in ("tick", "make_qx", "draw_qx", "settings", "set_row", "port_name", "next_port", "vol_name", "next_vol", "intro", "dive", "project", "read_in", "reel", "tutorial", "tutor_step", "tutor_text"):
             # recording and the big QR code: not needed by the page (it runs the real program
             # for full replays)
             i += 1
@@ -206,7 +206,7 @@ def jingles(src):
         m = re.search(r"sound\.tone\((\d+), ([\d.]+)(?:, volume=(\d+|sf_v))?\)", ln.replace("volume=sf_v", "volume=70"))
         if m:
             out[cur].append([int(m.group(1)), float(m.group(2)), int(m.group(3) or 100)])
-    assert len(out) == 14 and all(out.values()), out
+    assert len(out) == 15 and all(out.values()), out
     return out
 
 

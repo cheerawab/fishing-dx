@@ -134,7 +134,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 60088
+var rp_prog = 21856
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -268,8 +268,8 @@ var i_x = [-24, 24, 24, -24, -16, 16, 16, -16, 34, -10, 4, 4, -10, -10, 4, 4, -1
 var i_y = [6, 6, 6, 6, 0, 0, 0, 0, 7, 6, 6, 6, 6, 17, 17, 17, 17, 6, 26, 0, 6, 26, 0]
 var i_z = [-8, -8, 8, 8, -5, -5, 5, 5, 0, -5, -5, 5, 5, -5, -5, 5, 5, 8, 34, 34, -8, -34, -34]
 # the ends of the 10 lines of the net on the water, on the screen
-var i_gx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-var i_gy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_gx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_gy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 # where the corners are on the screen
 var i_sx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var i_sy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -291,6 +291,18 @@ var i_py = 0
 var i_qx = 0
 var i_qy = 0
 var i_bob = 0
+# ---- the film before a round (s_on: 1 = shown). i_ty: the height the camera looks at.
+# A fish of wire: 6 corners, how far along it (i_fl) and how high (i_fh); two of them on the screen.
+var s_on = 1
+var i_ty = 0
+var i_fl = [14, 2, 2, -8, -15, -15]
+var i_fh = [0, 6, -6, 0, 6, -6]
+var i_fx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_fy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_w = 0
+var i_wc = 0
+var i_ws = 0
+var i_u = 0
 var i_ux = 0
 # the winner's show: 1 while it plays, rockets that have gone off, 0..1 while the points count up
 var v_on = 0
@@ -2084,6 +2096,138 @@ def project(x, y, z):
     i_px = 89 + 150 * i_qx / i_d
     i_py = 62 - 150 * ((y - i_h) * i_cb + i_qy * i_sb) / i_d
 
+# The film before a round, 4.4 seconds (any button ends it): the camera starts high above the
+# boat, swings around it and dives under water, down along the fishing lines to the hooks,
+# where two fish circle. Above it the net of the surface, below it the net of the sea bed.
+def dive():
+    timer(4).reset()
+    i_t = 0
+    sfx = 15
+    while i_t < 4.4 and not (button.center or button.left or button.right or button.up or button.down):
+        i_t = timer(4)
+        i_e = min(i_t / 4, 1)
+        i_e = i_e * i_e * (3 - 2 * i_e)
+        i_ang = 200 + 140 * i_e
+        i_r = 230 - 90 * i_e
+        i_h = 80 - 150 * i_e
+        i_ty = 0 - 45 * i_e
+        i_ca = cos(i_ang)
+        i_sa = sin(i_ang)
+        i_d = sqrt(i_r * i_r + (i_h - i_ty) * (i_h - i_ty))
+        i_cb = i_r / i_d
+        i_sb = (i_h - i_ty) / i_d
+        # the nets: 3 x 3 lines on the surface, 3 x 3 on the sea bed
+        i_n = -60
+        i_k = 0
+        repeat 3:
+            project(i_n, 0, -60)
+            i_gx[i_k] = i_px
+            i_gy[i_k] = i_py
+            project(i_n, 0, 60)
+            i_gx[i_k + 1] = i_px
+            i_gy[i_k + 1] = i_py
+            project(-60, 0, i_n)
+            i_gx[i_k + 2] = i_px
+            i_gy[i_k + 2] = i_py
+            project(60, 0, i_n)
+            i_gx[i_k + 3] = i_px
+            i_gy[i_k + 3] = i_py
+            project(i_n, -95, -60)
+            i_gx[i_k + 12] = i_px
+            i_gy[i_k + 12] = i_py
+            project(i_n, -95, 60)
+            i_gx[i_k + 13] = i_px
+            i_gy[i_k + 13] = i_py
+            project(-60, -95, i_n)
+            i_gx[i_k + 14] = i_px
+            i_gy[i_k + 14] = i_py
+            project(60, -95, i_n)
+            i_gx[i_k + 15] = i_px
+            i_gy[i_k + 15] = i_py
+            i_n = i_n + 60
+            i_k = i_k + 4
+        # the boat without its cabin; the lines hang down to the hooks at depth 55 and 75
+        i_n = 0
+        repeat 23:
+            if i_n < 9 or i_n > 16:
+                if i_n == 19:
+                    project(1.5 * i_x[i_n], -55, 1.5 * i_z[i_n])
+                elif i_n == 22:
+                    project(1.5 * i_x[i_n], -75, 1.5 * i_z[i_n])
+                else:
+                    project(1.5 * i_x[i_n], 1.5 * i_y[i_n], 1.5 * i_z[i_n])
+                i_sx[i_n] = i_px
+                i_sy[i_n] = i_py
+            i_n = i_n + 1
+        # two fish swim around the lines, one each way: 6 corners each, turned to where they swim
+        i_k = 0
+        repeat 2:
+            i_w = (1 - 2 * i_k) * (70 * i_t + 150 * i_k)
+            i_wc = cos(i_w)
+            i_ws = sin(i_w)
+            i_n = 0
+            repeat 6:
+                i_u = (1 - 2 * i_k) * i_fl[i_n]
+                project(42 * i_wc - i_u * i_ws, -50 - 22 * i_k + i_fh[i_n], 42 * i_ws + i_u * i_wc)
+                i_fx[6 * i_k + i_n] = i_px
+                i_fy[6 * i_k + i_n] = i_py
+                i_n = i_n + 1
+            i_k = i_k + 1
+        screen.clear()
+        screen.line(i_gx[0], i_gy[0], i_gx[1], i_gy[1])
+        screen.line(i_gx[2], i_gy[2], i_gx[3], i_gy[3])
+        screen.line(i_gx[4], i_gy[4], i_gx[5], i_gy[5])
+        screen.line(i_gx[6], i_gy[6], i_gx[7], i_gy[7])
+        screen.line(i_gx[8], i_gy[8], i_gx[9], i_gy[9])
+        screen.line(i_gx[10], i_gy[10], i_gx[11], i_gy[11])
+        screen.line(i_gx[12], i_gy[12], i_gx[13], i_gy[13])
+        screen.line(i_gx[14], i_gy[14], i_gx[15], i_gy[15])
+        screen.line(i_gx[16], i_gy[16], i_gx[17], i_gy[17])
+        screen.line(i_gx[18], i_gy[18], i_gx[19], i_gy[19])
+        screen.line(i_gx[20], i_gy[20], i_gx[21], i_gy[21])
+        screen.line(i_gx[22], i_gy[22], i_gx[23], i_gy[23])
+        screen.line(i_sx[0], i_sy[0], i_sx[1], i_sy[1])
+        screen.line(i_sx[1], i_sy[1], i_sx[2], i_sy[2])
+        screen.line(i_sx[2], i_sy[2], i_sx[3], i_sy[3])
+        screen.line(i_sx[3], i_sy[3], i_sx[0], i_sy[0])
+        screen.line(i_sx[4], i_sy[4], i_sx[5], i_sy[5])
+        screen.line(i_sx[5], i_sy[5], i_sx[6], i_sy[6])
+        screen.line(i_sx[6], i_sy[6], i_sx[7], i_sy[7])
+        screen.line(i_sx[7], i_sy[7], i_sx[4], i_sy[4])
+        screen.line(i_sx[0], i_sy[0], i_sx[4], i_sy[4])
+        screen.line(i_sx[1], i_sy[1], i_sx[5], i_sy[5])
+        screen.line(i_sx[2], i_sy[2], i_sx[6], i_sy[6])
+        screen.line(i_sx[3], i_sy[3], i_sx[7], i_sy[7])
+        screen.line(i_sx[1], i_sy[1], i_sx[8], i_sy[8])
+        screen.line(i_sx[2], i_sy[2], i_sx[8], i_sy[8])
+        screen.line(i_sx[5], i_sy[5], i_sx[8], i_sy[8])
+        screen.line(i_sx[6], i_sy[6], i_sx[8], i_sy[8])
+        screen.line(i_sx[17], i_sy[17], i_sx[18], i_sy[18])
+        screen.line(i_sx[18], i_sy[18], i_sx[19], i_sy[19])
+        screen.line(i_sx[20], i_sy[20], i_sx[21], i_sy[21])
+        screen.line(i_sx[21], i_sy[21], i_sx[22], i_sy[22])
+        screen.line(i_fx[0], i_fy[0], i_fx[1], i_fy[1])
+        screen.line(i_fx[0], i_fy[0], i_fx[2], i_fy[2])
+        screen.line(i_fx[1], i_fy[1], i_fx[3], i_fy[3])
+        screen.line(i_fx[2], i_fy[2], i_fx[3], i_fy[3])
+        screen.line(i_fx[3], i_fy[3], i_fx[4], i_fy[4])
+        screen.line(i_fx[3], i_fy[3], i_fx[5], i_fy[5])
+        screen.line(i_fx[4], i_fy[4], i_fx[5], i_fy[5])
+        screen.line(i_fx[6], i_fy[6], i_fx[7], i_fy[7])
+        screen.line(i_fx[6], i_fy[6], i_fx[8], i_fy[8])
+        screen.line(i_fx[7], i_fy[7], i_fx[9], i_fy[9])
+        screen.line(i_fx[8], i_fy[8], i_fx[9], i_fy[9])
+        screen.line(i_fx[9], i_fy[9], i_fx[10], i_fy[10])
+        screen.line(i_fx[9], i_fy[9], i_fx[11], i_fy[11])
+        screen.line(i_fx[10], i_fy[10], i_fx[11], i_fy[11])
+        screen.circle(i_sx[19], i_sy[19], 3)
+        screen.circle(i_sx[22], i_sy[22], 3)
+        if i_t > 3.2:
+            panel(49, 96, 80, 24)
+            screen.text("預備！", 57, 100, font=2)
+        wait 0.02
+    wait until not (button.center or button.left or button.right or button.up or button.down)
+
 # The opening film, 6.5 seconds (any button ends it): the camera flies around the boat, from
 # far and high to near and low, over a net of lines on the water; the sun stands on the
 # horizon; then the name comes up.
@@ -2098,6 +2242,7 @@ def intro():
         i_ang = 25 + 300 * i_e
         i_r = 300 - 185 * i_e
         i_h = 110 - 84 * i_e
+        i_ty = 0
         i_ca = cos(i_ang)
         i_sa = sin(i_ang)
         i_d = sqrt(i_r * i_r + i_h * i_h)
@@ -2814,6 +2959,16 @@ thread:
             sound.tone(1047, 0.15, volume=sf_v)
             sound.tone(784, 0.15, volume=sf_v)
             sound.tone(523, 0.4, volume=sf_v)
+        elif cur == 15:
+            # the dive: down the scale
+            sound.tone(1568, 0.09, volume=sf_v)
+            sound.tone(1319, 0.09, volume=sf_v)
+            sound.tone(1047, 0.09, volume=sf_v)
+            sound.tone(784, 0.09, volume=sf_v)
+            sound.tone(659, 0.09, volume=sf_v)
+            sound.tone(523, 0.09, volume=sf_v)
+            sound.tone(392, 0.09, volume=sf_v)
+            sound.tone(262, 0.3, volume=sf_v)
         elif cur == 14:
             sound.tone(1760, 0.03, volume=sf_v)
             sound.tone(147, 0.07, volume=sf_v)
@@ -2890,10 +3045,13 @@ forever:
             screen.text(best, 88, 1, font=1, invert=True)
         wait 0.02
     wait until not button.center
-    # ------------------------------------------------------------ 3 2 1
+    # the seed is taken from the clock now; then the film, then the countdown
+    # ------------------------------------------------------------ 5 4 3 2 1
     # From here to the end of the round: ticks of 0.1 s, random numbers from the seed.
     if rp_mode == 0:
         rp_seed = floor(timer(2) * 997) % 512 * 128 + o_len + 4 * o_mus + 8 * o_sfx + 16 * o_shk + 32 * o_cpu
+        if s_on == 1:
+            dive()
     else:
         wait until len(rp_log) > 0
     # the settings of this round: the player's, or in a replay those of the recorded round
@@ -2911,10 +3069,10 @@ forever:
     reset_players()
     reset_world()
     rp_start()
-    cnt = 3
-    repeat 3:
+    cnt = 5
+    repeat 5:
         sfx = 10
-        repeat 7:
+        repeat 10:
             tick()
             world()
             if tk_draw == 1:
@@ -3018,6 +3176,9 @@ forever:
         while choice == 0:
             free_step()
             world()
+            # the show keeps to the clock, however long a picture takes
+            if v_on == 1:
+                anim = timer(2)
             if v_on == 1 and anim < 5.6:
                 victory()
             else:

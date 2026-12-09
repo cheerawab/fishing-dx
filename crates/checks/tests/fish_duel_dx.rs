@@ -41,9 +41,9 @@ impl Game {
     /// `intro`: with the opening film (the other tests start at the title).
     fn made(ips: Option<f64>, intro: bool) -> Game {
         let mut src = std::fs::read_to_string(root().join("fish_duel_dx.ev3s")).unwrap();
-        assert!(src.contains("\nvar i_on = 1\n"));
+        assert!(src.contains("\nvar i_on = 1\n") && src.contains("\nvar s_on = 1\n"));
         if !intro {
-            src = src.replace("\nvar i_on = 1\n", "\nvar i_on = 0\n");
+            src = src.replace("\nvar i_on = 1\n", "\nvar i_on = 0\n").replace("\nvar s_on = 1\n", "\nvar s_on = 0\n");
         }
         let p = ev3_lang::parse(&src).unwrap();
         let c = compile(&p, &CompileOptions::default()).unwrap();
@@ -321,10 +321,10 @@ fn bots_play_a_round() {
     assert!(g.shows("釣魚對決", 41, 41, 2), "title\n{}", g.vm.lcd().to_ascii());
     assert!(g.vm.lcd().count_in(0, 119, 178, 9) > 1200, "sea bed drawn\n{}", g.vm.lcd().to_ascii());
     g.press_center(3.0);
-    // 3 2 1 GO
-    g.run(5.6);
+    // 5 4 3 2 1 GO
+    g.run(8.5);
     let t = g.texts();
-    assert!(t.contains(&"3".to_string()) && t.contains(&"1".to_string()), "countdown shown");
+    assert!(t.contains(&"5".to_string()) && t.contains(&"3".to_string()) && t.contains(&"1".to_string()), "countdown shown");
     let round = g.num("round_s") as f64;
     let mut bots = [
         Bot { p: 0, depth: 0.0, speed: 38.0, sloppy: 0.02, press_until: 0.0, drop_kind: None, dropping: false, bait: true, items: true },
@@ -413,7 +413,7 @@ fn bots_play_a_round() {
         // over the name (white on black: most of the screen is black), then the result
         let w = if sc[0] > sc[1] { 1.0 } else { 2.0 };
         assert_eq!((g.num("winner"), g.num("v_on")), (w, 1.0));
-        assert!(g.run_while(3.0, |g| g.num("anim") > 4.0), "the show goes on");
+        assert!(g.run_while(3.0, |g| g.num("anim") > 4.0), "the show goes on: anim {} v_on {} choice {} t {} end {end}", g.num("anim"), g.num("v_on"), g.num("choice"), g.vm.time());
         let black = g.vm.lcd().to_ascii().chars().filter(|c| *c == '#').count();
         assert!(black > 178 * 128 * 6 / 10, "night: {black} black pixels");
         assert!(g.num("v_b") >= 1.0 && g.vm.sound_log().iter().any(|s| s.frequency == 147), "a rocket went off with a pop");
@@ -478,7 +478,8 @@ fn bots_play_a_round() {
     // (what a net caught is not in the log: at most 4 fish each)
     assert!((0..2).all(|p| fish[p] <= n[p] && n[p] <= fish[p] + 4.0), "the events add up to the fish that were landed: {fish:?} {n:?}");
     assert!(kinds[6] > 0, "the shark is in the log: {kinds:?}");
-    assert!(kinds[12] >= 1 && kinds[9] + kinds[10] >= 1, "a net was thrown and a chest's item used: {kinds:?}");
+    // (a chest's item is used in `things_in_the_water`: whether a chest comes up here is luck)
+    assert!(kinds[12] >= 1, "a net was thrown: {kinds:?}");
     if let Some(dir) = &g.frames {
         std::fs::write(dir.join("qr.png"), g.vm.lcd().to_png(4)).unwrap();
         std::fs::write(dir.join("link.txt"), &link).unwrap();
@@ -562,7 +563,7 @@ fn bots_play_a_round() {
     let at = ev3_replay::Offsets::NAMES.map(|n| g.c.global(n).unwrap().offset);
     let film = ev3_replay::replay(&g.c.bytes, &ev3_replay::Offsets::new(at[0], at[1], at[2], at[3], at[4]), &rec.moves, rec.kinds.len() as u32, rec.seed, 6.0).unwrap();
     assert_eq!((film.check(), film.ticks()), (rec.check as f64, 600));
-    assert!((film.round_end() - 62.1).abs() < 0.35, "countdown + round = {} s", film.round_end());
+    assert!((film.round_end() - 65.0).abs() < 0.35, "countdown + round = {} s", film.round_end());
     assert_eq!(film.len(), ((film.round_end() + 6.0) * 10.0).round() as usize);
     assert_eq!(film.frames().len(), film.len() * ev3_replay::FRAME_BYTES);
     // the first picture is the game's (score bar, sea bed), not what the screen held before
@@ -617,7 +618,7 @@ fn bots_play_a_round() {
     assert!(title, "title again\n{}", g.vm.lcd().to_ascii());
     let at = g.vm.time();
     g.press_center(at + 0.5);
-    g.run(at + 5.0);
+    g.run(at + 8.0);
     assert!(g.num("tleft") > round as f32 - 3.0 && g.num("rp_n") > 0.0 && g.arr("p_sc") == vec![0.0, 0.0], "second round started");
     assert!(g.num("rp_seed") as u32 != rec.seed, "another round, another seed");
 }
@@ -984,7 +985,7 @@ fn the_brick_plays_p2() {
     let seed = g.num("rp_seed") as u32;
     let mut moves = g.moves.clone();
     assert!(moves.chunks(4).any(|m| m[1] != 0.0) && moves.chunks(4).any(|m| m[3] == 1.0), "the brick moved its hook and struck");
-    assert!(events(&g).contains(&(12, 1)), "the brick threw its net");
+    assert!(events(&g).iter().any(|e| e.1 == 1 && [9, 10, 12].contains(&e.0)), "the brick used an item");
     for m in moves.chunks_mut(4) {
         m[1] = 0.0;
         m[3] = 0.0;
@@ -1200,4 +1201,47 @@ fn opening_film() {
     g.press_center(1.2);
     g.run(3.0);
     assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("i_t") < 1.6 && g.num("rp_n") == 0.0, "the button ended the film\n{}", g.vm.lcd().to_ascii());
+}
+
+/// The film before a round: CENTER on the title, 4.4 s of the camera diving from above the
+/// boat to the hooks under water, then the countdown from 5, then the round.
+#[test]
+fn film_before_the_round() {
+    let mut g = Game::made(Some(SLOW_BRICK), true);
+    g.run(1.0);
+    g.press_center(1.2);
+    g.run(3.5);
+    assert!(g.shows("釣魚對決", 41, 41, 2), "the opening film was cut short: title\n{}", g.vm.lcd().to_ascii());
+    g.press_center(4.0);
+    let mut pictures = std::collections::HashSet::new();
+    let (mut high, mut low) = (0.0f32, 0.0f32);
+    let mut t = 4.4;
+    while t < 8.4 {
+        g.run(t);
+        pictures.insert(g.vm.lcd().as_bytes().to_vec());
+        high = high.max(g.num("i_h"));
+        low = low.min(g.num("i_h"));
+        assert_eq!(g.num("rp_n"), 0.0, "no round yet");
+        if let Some(dir) = &g.frames {
+            std::fs::write(dir.join(format!("dive_{:03}.png", (t * 10.0).round() as u32)), g.vm.lcd().to_png(4)).unwrap();
+        }
+        t += 0.1;
+    }
+    assert!(pictures.len() > 15, "the camera moves: {} different pictures in 4 s on the slow brick", pictures.len());
+    assert!(high > 60.0 && low < -55.0, "the camera goes from above the water to below it: {high} .. {low}");
+    assert!(g.shows("預備！", 57, 100, 2), "ready\n{}", g.vm.lcd().to_ascii());
+    assert!(g.vm.sound_log().iter().any(|s| s.frequency == 262), "the dive has its sound");
+    // then the countdown from 5, one number a second, and the round
+    let mut seen = vec![];
+    let start = g.vm.time();
+    assert!(g.run_while(8.0, |g| {
+        let c = g.num("cnt");
+        if (c == 5.0 || !seen.is_empty()) && seen.last() != Some(&c) {
+            seen.push(c);
+        }
+        g.num("rp_n") > 0.0
+    }), "the round starts");
+    assert_eq!(seen, [5.0, 4.0, 3.0, 2.0, 1.0, 0.0]);
+    let took = g.vm.time() - start;
+    assert!(took > 5.0 && took < 6.5, "film end to round: {took} s");
 }

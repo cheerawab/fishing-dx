@@ -14,7 +14,7 @@ import { Lcd, makeScreen } from './lcd.js';
 export let ROUND = 60;
 const ROUNDS = [60, 90, 30];
 const TITLE = 2.0;
-const COUNT = 2.1;
+const COUNT = 5.0;
 const TIMEUP = 1.8;
 const RESULT = 6.0;
 export let TOTAL = TITLE + COUNT + ROUND + TIMEUP + RESULT;
@@ -346,7 +346,7 @@ export class Replay {
     const want = this.t < TITLE ? 'title' : tau < 0 ? 'count' : tau < ROUND ? 'round' : tau < ROUND + TIMEUP ? 'timeup' : 'result';
     if (want !== this.phase) this.enter(want);
     if (this.phase === 'count') {
-      const c = 3 - Math.min(2, Math.floor((this.t - TITLE) / 0.7));
+      const c = 5 - Math.min(4, Math.floor(this.t - TITLE));
       if (c !== this.count) this.sfx(10);
       this.count = c;
     }
