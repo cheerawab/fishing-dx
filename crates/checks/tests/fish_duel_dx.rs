@@ -399,6 +399,18 @@ fn bots_play_a_round() {
     assert!(g.shows("時間到！", 41, 55, 2), "time up\n{}", g.vm.lcd().to_ascii());
     let at_end = g.state();
     g.run(end + 3.5);
+    if sc[0] != sc[1] {
+        // the winner's show: the cup comes up on the winner's side, then fireworks at night
+        // over the name (white on black: most of the screen is black), then the result
+        let w = if sc[0] > sc[1] { 1.0 } else { 2.0 };
+        assert_eq!((g.num("winner"), g.num("v_on")), (w, 1.0));
+        assert!(g.run_while(3.0, |g| g.num("anim") > 4.0), "the show goes on");
+        let black = g.vm.lcd().to_ascii().chars().filter(|c| *c == '#').count();
+        assert!(black > 178 * 128 * 6 / 10, "night: {black} black pixels");
+        assert!(g.num("v_b") >= 1.0 && g.vm.sound_log().iter().any(|s| s.frequency == 147), "a rocket went off with a pop");
+        assert!(g.run_while(6.0, |g| g.num("v_on") == 0.0), "the show ends");
+        assert!(g.run_while(1.0, |g| g.num("v_up") == 1.0), "the points have counted up");
+    }
     assert!(g.shows("P1 獲勝！", 29, 37, 2) || g.shows("P2 獲勝！", 29, 37, 2) || g.shows("平手！", 53, 37, 2), "result\n{}", g.vm.lcd().to_ascii());
     assert!(g.shows("最高 ", 24, 91, 1), "best score line\n{}", g.vm.lcd().to_ascii());
     assert_eq!(g.num("best"), sc[0].max(sc[1]));
@@ -534,7 +546,7 @@ fn bots_play_a_round() {
     assert_eq!(r.num("frames"), 600.0, "the replay draws every tick");
     assert_eq!(r.check(), rec.check);
     let at = r.vm.time();
-    r.run(at + 4.5);
+    r.run(at + 11.0);
     assert_eq!((r.arr("p_sc"), r.arr("p_n")), (sc.clone(), n.clone()));
     assert!(r.shows("P1 獲勝！", 29, 37, 2) || r.shows("P2 獲勝！", 29, 37, 2) || r.shows("平手！", 53, 37, 2), "result of the replay\n{}", r.vm.lcd().to_ascii());
     // the film the replay page shows: countdown, round, result; with the game's sounds

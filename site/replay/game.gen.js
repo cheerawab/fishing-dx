@@ -87,7 +87,7 @@ export function makeGame(screen, env) {
     tk_skip: 0,
     rnd_x: 1,
     rp_mode: 0,
-    rp_prog: 31642,
+    rp_prog: 21608,
     rp_seed: 0,
     rp_n: 0,
     rp_check: [0, 0, 0],
@@ -181,6 +181,20 @@ export function makeGame(screen, env) {
     qled: 0,
     qpress: false,
     qz: 0,
+    v_on: 0,
+    v_b: 0,
+    v_up: 1,
+    vd: 1,
+    vx: 0,
+    vy: 0,
+    vu: 0,
+    ve: 0,
+    vr: 0,
+    va: 0,
+    vk: 0,
+    vn: 0,
+    vc: 0,
+    vs: 0,
     qt: 0,
     smx: 0,
     sst: 0,
@@ -1408,6 +1422,150 @@ export function makeGame(screen, env) {
         screen.rect(164, 11, 4, 2, {fill: true});
     }
   }
+  function victory() {
+    G.vd = 3 - 2 * G.winner;
+    G.vx = 44 + 90 * (G.winner - 1);
+    if (G.anim < 3.2) {
+        draw_world();
+        boat();
+        screen.line(168 - 53 * G.winner, 21, 178 - G.vx, 12);
+        screen.line(168 - 53 * G.winner, 22, 178 - G.vx, 13);
+        screen.line(178 - G.vx, 13, 178 - G.vx - G.wag2, 44);
+        junk(178 - G.vx - 2 * G.wag2, 50, 0 - G.vd);
+        screen.line(9 + 53 * G.winner, 21, G.vx, 14);
+        screen.line(9 + 53 * G.winner, 22, G.vx, 15);
+        if (G.anim < 1.6) {
+            G.vy = 104 - 86 * Math.min(G.anim / 1.4, 1);
+            screen.line(G.vx, 15, G.vx, G.vy);
+            trophy(G.vx, G.vy, 1);
+            if (G.vy > 40) {
+                G.vu = G.anim * 30 % 10;
+                screen.circle(G.vx - 7, G.vy + 20 + G.vu, 2);
+                screen.circle(G.vx + 6, G.vy + 27 + G.vu, 1);
+                screen.circle(G.vx + 1, G.vy + 36 + G.vu, 2);
+            }
+            else if (G.anim < 1.55) {
+                screen.circle(G.vx, 31, 12);
+                screen.circle(G.vx, 31, 17);
+            }
+        }
+        else {
+            screen.line(G.vx, 15, G.vx, 18);
+            trophy(G.vx, 18 + G.wag, 1);
+            G.vk = 0;
+            for (let n_ = 3; n_ > 0; n_--) {
+                G.vu = (G.anim - 1.65 - 0.3 * G.vk) / 0.9;
+                G.vc = 89 - G.vd * 62 + G.vd * 36 * G.vk;
+                if (G.vu > 0 && G.vu < 1) {
+                    fish_g(G.vc + G.vd * 44 * G.vu, 30 - 27 * sin(180 * G.vu), G.vd, G.wag);
+                    if (G.vu < 0.3) {
+                        screen.circle(G.vc, 31, 3 + 22 * G.vu);
+                    }
+                    if (G.vu > 0.75) {
+                        screen.circle(G.vc + G.vd * 44, 31, 3 + 22 * (G.vu - 0.75));
+                    }
+                }
+                G.vk = G.vk + 1;
+            }
+        }
+    }
+    else {
+        G.vu = G.anim - 3.2;
+        screen.rect(0, 0, 178, 128, {fill: true});
+        G.vn = 0;
+        G.vk = 0;
+        for (let n_ = 3; n_ > 0; n_--) {
+            if (G.vu >= 0.4 * G.vk) {
+                G.ve = (G.vu - 0.4 * G.vk) % 1.2 - 0.25;
+                G.vn = G.vn + Math.floor((G.vu - 0.4 * G.vk - 0.25) / 1.2) + 1;
+                G.vc = 36 + 53 * G.vk;
+                G.vs = 30 - 9 * (G.vk % 2);
+                if (G.ve < 0) {
+                    screen.line(G.vc, G.vs + 6 - 110 * G.ve, G.vc, G.vs + 14 - 110 * G.ve, {invert: true});
+                }
+                else if (G.ve < 0.45) {
+                    G.vr = 5 + 40 * G.ve;
+                    G.va = 18 * G.vk;
+                    for (let n_ = 10; n_ > 0; n_--) {
+                        screen.line(G.vc + (G.vr - 7) * cos(G.va), G.vs + (G.vr - 7) * sin(G.va), G.vc + G.vr * cos(G.va), G.vs + G.vr * sin(G.va), {invert: true});
+                        G.va = G.va + 36;
+                    }
+                }
+                else {
+                    G.vr = 23 + 6 * (G.ve - 0.45);
+                    G.vy = 60 * (G.ve - 0.45) * (G.ve - 0.45);
+                    G.va = 18 * G.vk;
+                    if (G.ve < 0.75 || G.wag2 > 0) {
+                        for (let n_ = 10; n_ > 0; n_--) {
+                            screen.rect(G.vc + G.vr * cos(G.va), G.vs + G.vr * sin(G.va) + G.vy, 2, 2, {fill: true, invert: true});
+                            G.va = G.va + 36;
+                        }
+                    }
+                }
+            }
+            G.vk = G.vk + 1;
+        }
+        if (G.vn > G.v_b) {
+            G.v_b = G.vn;
+            G.sfx = 14;
+        }
+        G.vy = 66 - Math.abs(sin(200 * G.vu)) * 14 * Math.max(1 - G.vu / 1.6, 0);
+        if (G.winner === 1) {
+            screen.text("P1 獲勝！", 29, G.vy, {font: 2, invert: true});
+        }
+        else {
+            screen.text("P2 獲勝！", 29, G.vy, {font: 2, invert: true});
+        }
+        screen.circle(89, 106, 16, {fill: true, invert: true});
+        trophy(89, 98, 1);
+        if (G.blink > 0) {
+            screen.text("*", 60, 96, {font: 1, invert: true});
+            screen.text("*", 112, 108, {font: 1, invert: true});
+        }
+        else {
+            screen.text("*", 64, 110, {font: 1, invert: true});
+            screen.text("*", 108, 94, {font: 1, invert: true});
+        }
+    }
+  }
+  function result_panel() {
+    draw_world();
+    boat();
+    panel(15, 34, 148, 84);
+    if (G.v_on === 0 || G.anim >= 5.6) {
+        G.v_up = Math.min(G.v_up + G.dt * 1.25, 1);
+    }
+    if (G.winner === 0) {
+        screen.text("平手！", 53, 37, {font: 2});
+    }
+    else if (G.winner === 1) {
+        screen.text("P1 獲勝！", 29, 37, {font: 2});
+    }
+    else {
+        screen.text("P2 獲勝！", 29, 37, {font: 2});
+    }
+    if (G.winner > 0) {
+        trophy(34, 58 + 14 * (G.winner - 1) - G.wag, 1);
+    }
+    screen.text("P1", 56, 62, {font: 1});
+    screen.text(Math.floor(G.p_sc[0] * G.v_up + 0.5), 80, 62, {font: 1});
+    screen.text("P2", 56, 76, {font: 1});
+    screen.text(Math.floor(G.p_sc[1] * G.v_up + 0.5), 80, 76, {font: 1});
+    fish_s(118, 66, 1, G.wag);
+    screen.text("x" + G.p_n[0], 128, 62);
+    fish_s(118, 80, 1, G.wag);
+    screen.text("x" + G.p_n[1], 128, 76);
+    screen.text("最高 " + G.best, 24, 91);
+    screen.text(Math.floor(G.frames / G.round_s + 0.5) + " fps", 104, 92);
+    if (G.rp_mode === 0) {
+        if (Math.floor(G.anim / 1.6) % 2 === 0) {
+            screen.text("中鍵再玩 下鍵回放", 37, 104);
+        }
+        else {
+            screen.text("上鍵：完整回放", 47, 104);
+        }
+    }
+  }
   function panel(x, y, w, h) {
     screen.rect(x, y, w, h, {fill: true, invert: true});
     screen.rect(x, y, w, h);
@@ -1587,6 +1745,6 @@ export function makeGame(screen, env) {
     G.rnd_x = (G.rnd_x * 75 + 74) % 65537;
     G.r = lo + Math.floor(G.rnd_x * (hi - lo + 1) / 65537);
   }
-  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, port_bar, drop_fish, bait, use_item, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
+  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, port_bar, drop_fish, bait, use_item, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, victory, result_panel, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
   return { G, F };
 }

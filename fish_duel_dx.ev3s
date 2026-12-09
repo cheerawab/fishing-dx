@@ -134,7 +134,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 31642
+var rp_prog = 21608
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -258,6 +258,21 @@ var qs = 0
 var qled = 0
 var qpress = False
 var qz = 0
+# the winner's show: 1 while it plays, rockets that have gone off, 0..1 while the points count up
+var v_on = 0
+var v_b = 0
+var v_up = 1
+var vd = 1
+var vx = 0
+var vy = 0
+var vu = 0
+var ve = 0
+var vr = 0
+var va = 0
+var vk = 0
+var vn = 0
+var vc = 0
+var vs = 0
 var qt = 0
 var smx = 0
 var sst = 0
@@ -1870,6 +1885,136 @@ def tutorial():
         f_x[n1] = 20 + 45 * n1
         n1 = n1 + 1
 
+# ---- the winner's show, 5.6 seconds before the result (anim is its clock):
+# the winner pulls the cup from the sea bed, golden fish leap over the boat, then fireworks
+# at night over the winner's name. The loser has an old boot on the line.
+def victory():
+    vd = 3 - 2 * winner
+    vx = 44 + 90 * (winner - 1)
+    if anim < 3.2:
+        draw_world()
+        boat()
+        # the loser's rod: a boot dangles from it
+        screen.line(168 - 53 * winner, 21, 178 - vx, 12)
+        screen.line(168 - 53 * winner, 22, 178 - vx, 13)
+        screen.line(178 - vx, 13, 178 - vx - wag2, 44)
+        junk(178 - vx - 2 * wag2, 50, 0 - vd)
+        # the winner's rod bends under the cup
+        screen.line(9 + 53 * winner, 21, vx, 14)
+        screen.line(9 + 53 * winner, 22, vx, 15)
+        if anim < 1.6:
+            # the cup comes up from the sea bed, bubbles behind it
+            vy = 104 - 86 * min(anim / 1.4, 1)
+            screen.line(vx, 15, vx, vy)
+            trophy(vx, vy, 1)
+            if vy > 40:
+                vu = anim * 30 % 10
+                screen.circle(vx - 7, vy + 20 + vu, 2)
+                screen.circle(vx + 6, vy + 27 + vu, 1)
+                screen.circle(vx + 1, vy + 36 + vu, 2)
+            elif anim < 1.55:
+                # it breaks the surface
+                screen.circle(vx, 31, 12)
+                screen.circle(vx, 31, 17)
+        else:
+            screen.line(vx, 15, vx, 18)
+            trophy(vx, 18 + wag, 1)
+            # three golden fish leap over the boat, one after the other
+            vk = 0
+            repeat 3:
+                vu = (anim - 1.65 - 0.3 * vk) / 0.9
+                vc = 89 - vd * 62 + vd * 36 * vk
+                if vu > 0 and vu < 1:
+                    fish_g(vc + vd * 44 * vu, 30 - 27 * sin(180 * vu), vd, wag)
+                    if vu < 0.3:
+                        screen.circle(vc, 31, 3 + 22 * vu)
+                    if vu > 0.75:
+                        screen.circle(vc + vd * 44, 31, 3 + 22 * (vu - 0.75))
+                vk = vk + 1
+    else:
+        # night: white on black
+        vu = anim - 3.2
+        screen.rect(0, 0, 178, 128, fill=True)
+        vn = 0
+        vk = 0
+        repeat 3:
+            if vu >= 0.4 * vk:
+                ve = (vu - 0.4 * vk) % 1.2 - 0.25
+                vn = vn + floor((vu - 0.4 * vk - 0.25) / 1.2) + 1
+                vc = 36 + 53 * vk
+                vs = 30 - 9 * (vk % 2)
+                if ve < 0:
+                    # the rocket climbs
+                    screen.line(vc, vs + 6 - 110 * ve, vc, vs + 14 - 110 * ve, invert=True)
+                elif ve < 0.45:
+                    # it bursts: ten rays
+                    vr = 5 + 40 * ve
+                    va = 18 * vk
+                    repeat 10:
+                        screen.line(vc + (vr - 7) * cos(va), vs + (vr - 7) * sin(va), vc + vr * cos(va), vs + vr * sin(va), invert=True)
+                        va = va + 36
+                else:
+                    # the sparks fall and go out
+                    vr = 23 + 6 * (ve - 0.45)
+                    vy = 60 * (ve - 0.45) * (ve - 0.45)
+                    va = 18 * vk
+                    if ve < 0.75 or wag2 > 0:
+                        repeat 10:
+                            screen.rect(vc + vr * cos(va), vs + vr * sin(va) + vy, 2, 2, fill=True, invert=True)
+                            va = va + 36
+            vk = vk + 1
+        # every rocket that goes off pops
+        if vn > v_b:
+            v_b = vn
+            sfx = 14
+        # the name drops in and bounces
+        vy = 66 - abs(sin(200 * vu)) * 14 * max(1 - vu / 1.6, 0)
+        if winner == 1:
+            screen.text("P1 獲勝！", 29, vy, font=2, invert=True)
+        else:
+            screen.text("P2 獲勝！", 29, vy, font=2, invert=True)
+        # the cup in the light, stars around it
+        screen.circle(89, 106, 16, fill=True, invert=True)
+        trophy(89, 98, 1)
+        if blink > 0:
+            screen.text("*", 60, 96, font=1, invert=True)
+            screen.text("*", 112, 108, font=1, invert=True)
+        else:
+            screen.text("*", 64, 110, font=1, invert=True)
+            screen.text("*", 108, 94, font=1, invert=True)
+
+# the result: who won, points, fish, best score, hints. The points count up in 0.8 s.
+def result_panel():
+    draw_world()
+    boat()
+    panel(15, 34, 148, 84)
+    if v_on == 0 or anim >= 5.6:
+        v_up = min(v_up + dt * 1.25, 1)
+    if winner == 0:
+        screen.text("平手！", 53, 37, font=2)
+    elif winner == 1:
+        screen.text("P1 獲勝！", 29, 37, font=2)
+    else:
+        screen.text("P2 獲勝！", 29, 37, font=2)
+    if winner > 0:
+        trophy(34, 58 + 14 * (winner - 1) - wag, 1)
+    screen.text("P1", 56, 62, font=1)
+    screen.text(floor(p_sc[0] * v_up + 0.5), 80, 62, font=1)
+    screen.text("P2", 56, 76, font=1)
+    screen.text(floor(p_sc[1] * v_up + 0.5), 80, 76, font=1)
+    fish_s(118, 66, 1, wag)
+    screen.text("x" + p_n[0], 128, 62)
+    fish_s(118, 80, 1, wag)
+    screen.text("x" + p_n[1], 128, 76)
+    screen.text("最高 " + best, 24, 91)
+    screen.text(floor(frames / round_s + 0.5) + " fps", 104, 92)
+    if rp_mode == 0:
+        # the two hints take turns
+        if floor(anim / 1.6) % 2 == 0:
+            screen.text("中鍵再玩 下鍵回放", 37, 104)
+        else:
+            screen.text("上鍵：完整回放", 47, 104)
+
 # white box with a frame and a shadow
 def panel(x, y, w, h):
     screen.rect(x, y, w, h, fill=True, invert=True)
@@ -2494,6 +2639,9 @@ thread:
             sound.tone(1047, 0.15, volume=sf_v)
             sound.tone(784, 0.15, volume=sf_v)
             sound.tone(523, 0.4, volume=sf_v)
+        elif cur == 14:
+            sound.tone(1760, 0.03, volume=sf_v)
+            sound.tone(147, 0.07, volume=sf_v)
         elif cur == 13:
             sound.tone(523, 0.12, volume=sf_v)
             sound.tone(659, 0.12, volume=sf_v)
@@ -2682,38 +2830,30 @@ forever:
     last = 0
     anim = 0
     choice = 0
+    # a winner gets a show first (any button that works on the result screen cuts it short)
+    v_on = 0
+    if winner > 0:
+        v_on = 1
+    v_b = 0
+    v_up = 0
     while choice != 1:
         choice = 0
         while choice == 0:
             free_step()
             world()
-            draw_world()
-            boat()
-            panel(15, 34, 148, 84)
-            if winner == 0:
-                screen.text("平手！", 53, 37, font=2)
-            elif winner == 1:
-                screen.text("P1 獲勝！", 29, 37, font=2)
+            if v_on == 1 and anim < 5.6:
+                victory()
             else:
-                screen.text("P2 獲勝！", 29, 37, font=2)
-            if winner > 0:
-                trophy(34, 58 + 14 * (winner - 1) - wag, 1)
-            screen.text("P1", 56, 62, font=1)
-            screen.text(p_sc[0], 80, 62, font=1)
-            screen.text("P2", 56, 76, font=1)
-            screen.text(p_sc[1], 80, 76, font=1)
-            fish_s(118, 66, 1, wag)
-            screen.text("x" + p_n[0], 128, 62)
-            fish_s(118, 80, 1, wag)
-            screen.text("x" + p_n[1], 128, 76)
-            screen.text("最高 " + best, 24, 91)
-            screen.text(floor(frames / round_s + 0.5) + " fps", 104, 92)
+                result_panel()
+                if v_on == 1:
+                    # the curtain opens
+                    if anim < 6.2:
+                        vu = 89 * (1 - (anim - 5.6) / 0.6)
+                        screen.rect(0, 0, vu, 128, fill=True)
+                        screen.rect(178 - vu, 0, vu, 128, fill=True)
+                    else:
+                        v_on = 0
             if rp_mode == 0:
-                # the two hints take turns
-                if floor(anim / 1.6) % 2 == 0:
-                    screen.text("中鍵再玩 下鍵回放", 37, 104)
-                else:
-                    screen.text("上鍵：完整回放", 47, 104)
                 if anim > 1:
                     if button.center:
                         choice = 1

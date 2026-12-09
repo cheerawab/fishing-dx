@@ -4,6 +4,17 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## The winner's show
+- `victory()` draws it while `v_on == 1 and anim < 5.6` in the result loop (clock: `anim`):
+  0-1.6 s the cup comes up on the winner's line (the loser's holds a boot), 1.6-3.2 s three
+  golden fish leap over the boat, 3.2-5.6 s night with rockets (ten rays each, `sin`/`cos`),
+  the name bouncing and the cup in a white disc; then a curtain opens on `result_panel()`
+  (the old body of the loop) and the points count up (`v_up`). Jingle 14 = a rocket's pop.
+- Buttons work as on the result screen from 1 s on, so the show can be cut short. No show for
+  a draw. It uses no rnd() and calls world() as before: replays end in the same state.
+- The event film of the page (director.js draws its own result) does not have the show; the
+  full replay does, as it runs the program.
+
 ## Volumes in the settings
 - Rows 2 and 3 are off / soft / middle / loud: `o_mus`, `o_sfx` stay the on-off bits that travel
   in the seed; the level is `o_mv`, `o_sv` (0-2) -> `mu_v` 12 / 25 / 50 and `sf_v` 40 / 70 / 100,
