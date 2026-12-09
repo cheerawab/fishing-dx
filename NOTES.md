@@ -4,6 +4,16 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## The video is worked out, not recorded
+- Owner: the page should compute the video instead of playing the whole round. `render.js`:
+  every picture of the replay goes into a `VideoEncoder` (H.264), the tones are rendered with
+  an `OfflineAudioContext` and go into an `AudioEncoder` (AAC), `vendor/mp4-muxer.mjs` (MIT,
+  v5.2.2) writes the MP4. `main.js` `makeVideo()` tries this first; where `fastVideo()` says no
+  (no WebCodecs, no AAC encoder) or it throws, the old MediaRecorder recording runs.
+- Measured in Chrome 158 on the Mac (busy machine): a 72 s event film and a 70 s full replay
+  each in 16.7 s, 1.1 / 1.5 MB, 30 fps, with sound. Not tried: Safari, iPhone, Android,
+  Firefox (Firefox has no AAC encoder: it will fall back to the recording).
+
 ## The winner's show
 - `victory()` draws it while `v_on == 1 and anim < 5.6` in the result loop (clock: `anim`):
   0-1.6 s the cup comes up on the winner's line (the loser's holds a boot), 1.6-3.2 s three

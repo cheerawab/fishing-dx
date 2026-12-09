@@ -12,6 +12,7 @@ import { decode, Replay, TOTAL } from './director.js';
 import { parseLink, Pages, decodeRecording } from './pages.js';
 import { makeFilm, FilmPlayer } from './film.js';
 import { startScanner } from './scan.js';
+import { fastVideo, renderSound, encode } from './render.js';
 
 const DEMO = '17202D161T343K3X4C5G5U7V7W939DAHALBKCHEEFOGFGUHXIQIRJHLDL7MGNROPQ7Q2RPSSUTVWW1XXXUYCYR00000000';
 const SCALE = 4;
@@ -196,7 +197,121 @@ function videoType() {
   return types.find((t) => MediaRecorder.isTypeSupported(t)) || null;
 }
 
-function startRecording() {
+/** The finished video: a link to save it and, where the phone can, a button to share it. */
+function offerVideo(blob, ext) {
+  const what = source.kind === 'film' ? 'replay' : `${source.data.scores[0]}-${source.data.scores[1]}`;
+  const name = `fish-duel-dx-${what}.${ext}`;
+  const url = URL.createObjectURL(blob);
+  const box = $('video');
+  box.textContent = '';
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.className = 'button';
+  a.textContent = `下載影片（${(blob.size / 1048576).toFixed(1)} MB）`;
+  box.append(a);
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    const b = document.createElement('button');
+    b.textContent = '分享';
+    b.onclick = () => navigator.share({ files: [file], title: '釣魚對決 DX 回放' }).catch(() => {});
+    box.append(b);
+  }
+  window.__video = { size: blob.size, type: blob.type };
+}
+
+/**
+ * The video is worked out, not played: every picture goes into the encoder as fast as the
+ * device can, the sound is rendered off line (render.js). False when this browser cannot.
+ */
+async function makeVideo() {
+  const fps = Math.round(1 / DT);
+  const settings = await fastVideo(canvas.width, canvas.height, fps);
+  if (!settings) return false;
+  const started = performance.now();
+  const wasPlaying = playing;
+  setPlaying(false);
+  recorder = { state: 'working' };
+  $('record').disabled = true;
+  $('play').disabled = true;
+  const say = (p) => {
+    $('video').textContent = `製作影片中 ${Math.round(p * 100)}%…`;
+  };
+  say(0);
+  try {
+    // the sounds of the whole replay with their times: the film has them as a list, the acted
+    // round asks for jingles (one at a time; the newest waits for the end of the running one)
+    const tones = [];
+    const jingles = { until: 0, pending: 0 };
+    const startJingle = (n, at) => {
+      let t = at + 0.01;
+      for (const [freq, seconds, volume] of JINGLES[n] || []) {
+        tones.push({ t, freq, seconds, volume });
+        t += seconds;
+      }
+      jingles.until = t;
+    };
+    let r;
+    if (source.kind === 'film') r = new FilmPlayer(source.film, (freq, seconds, volume) => tones.push({ t: (r ? r.t : 0) + 0.01, freq, seconds, volume }));
+    else {
+      r = new Replay(source.data, (n) => {
+        // (the first one is asked for while the replay is being set up)
+        const t = r ? r.t : 0;
+        if (t >= jingles.until) startJingle(n, t);
+        else jingles.pending = n;
+      });
+    }
+    replay = r;
+    const frames = Math.ceil(total / DT) + Math.round(0.6 / DT);
+    const draw = () => {
+      show();
+      if (!r.done) {
+        r.step(DT);
+        if (jingles.pending && r.t >= jingles.until) {
+          startJingle(jingles.pending, jingles.until);
+          jingles.pending = 0;
+        }
+      }
+    };
+    // pictures first (they bring the sounds with them), then the sound track
+    let track = null;
+    const blob = await encode({
+      settings,
+      canvas,
+      frames,
+      fps,
+      draw,
+      get samples() {
+        return track;
+      },
+      progress: say,
+      beforeSound: async () => {
+        track = await renderSound(tones, frames * DT);
+      },
+    });
+    offerVideo(blob, 'mp4');
+    window.__video.seconds = (performance.now() - started) / 1000;
+    window.__video.fast = true;
+  } catch (e) {
+    console.error(e);
+    $('video').textContent = '';
+    recorder = null;
+    $('record').disabled = false;
+    $('play').disabled = false;
+    seek(0);
+    return false;
+  }
+  recorder = null;
+  $('record').disabled = false;
+  $('play').disabled = false;
+  seek(0);
+  if (wasPlaying) setPlaying(true);
+  return true;
+}
+
+async function startRecording() {
+  if (recorder) return;
+  if (await makeVideo()) return;
   const type = videoType();
   if (!type) {
     $('video').textContent = '這個瀏覽器不能直接存影片，請改用手機內建的螢幕錄影。';
@@ -209,29 +324,9 @@ function startRecording() {
   recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000 });
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   recorder.onstop = () => {
-    const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
-    const blob = new Blob(chunks, { type: type.split(';')[0] });
-    const what = source.kind === 'film' ? 'replay' : `${source.data.scores[0]}-${source.data.scores[1]}`;
-    const name = `fish-duel-dx-${what}.${ext}`;
-    const url = URL.createObjectURL(blob);
-    const box = $('video');
-    box.textContent = '';
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.className = 'button';
-    a.textContent = `下載影片（${(blob.size / 1048576).toFixed(1)} MB）`;
-    box.append(a);
-    const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      const b = document.createElement('button');
-      b.textContent = '分享';
-      b.onclick = () => navigator.share({ files: [file], title: '釣魚對決 DX 回放' }).catch(() => {});
-      box.append(b);
-    }
+    offerVideo(new Blob(chunks, { type: type.split(';')[0] }), type.startsWith('video/mp4') ? 'mp4' : 'webm');
     recorder = null;
     $('record').disabled = false;
-    window.__video = { size: blob.size, type: blob.type };
   };
   $('record').disabled = true;
   $('video').textContent = `錄製中，要播完整段（約 ${Math.round(total)} 秒），請讓這個畫面開著…`;
