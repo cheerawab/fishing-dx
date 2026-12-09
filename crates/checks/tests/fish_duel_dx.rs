@@ -1245,3 +1245,37 @@ fn film_before_the_round() {
     let took = g.vm.time() - start;
     assert!(took > 5.0 && took < 6.5, "film end to round: {took} s");
 }
+
+/// For a video of everything in one go (game/video.py --whole): opening film, title, the film
+/// before the round, countdown, a round of the two bots, the winner's show and the result.
+/// Needs FISH_DX_FRAMES; run with `--ignored whole_game`.
+#[test]
+#[ignore = "only makes the pictures of a video"]
+fn whole_game() {
+    let mut g = Game::made(Some(SLOW_BRICK), true);
+    let dir = g.frames.clone().expect("FISH_DX_FRAMES");
+    // the opening film to its end, the title for three hints, then CENTER
+    g.run(10.5);
+    assert!(g.shows("釣魚對決", 41, 41, 2), "title\n{}", g.vm.lcd().to_ascii());
+    g.press_center(10.6);
+    assert!(g.run_while(12.0, |g| g.num("rp_n") > 0.0), "film, countdown, round");
+    let mut bots = [
+        Bot { p: 0, depth: 0.0, speed: 38.0, sloppy: 0.02, press_until: 0.0, drop_kind: None, dropping: false, bait: true, items: true },
+        Bot { p: 1, depth: 0.0, speed: 40.0, sloppy: 0.03, press_until: 0.0, drop_kind: Some(2.0), dropping: false, bait: false, items: true },
+    ];
+    let start = g.vm.time();
+    while g.num("tleft") > 0.0 && g.vm.time() < start + 70.0 {
+        let t = g.vm.time() + 0.02;
+        g.run(t);
+        for b in bots.iter_mut() {
+            b.step(&mut g, 0.02);
+        }
+    }
+    // time up, the winner's show, the result with both hints
+    let end = g.vm.time();
+    g.run(end + 13.0);
+    assert!(g.shows("最高 ", 24, 91, 1), "result\n{}", g.vm.lcd().to_ascii());
+    let lines: Vec<String> = g.vm.sound_log().iter().map(|e| format!("{} {} {} {}", e.time, e.frequency, e.duration_ms, e.volume)).collect();
+    std::fs::write(dir.join("sound.txt"), lines.join("\n")).unwrap();
+    eprintln!("whole game: {:.1} s, scores {:?}", g.vm.time(), g.arr("p_sc"));
+}

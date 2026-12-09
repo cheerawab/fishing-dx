@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Makes a video of the bots playing Fish Duel DX in the simulator (needs ffmpeg).
 
-    python3 game/video.py out.mp4 [--builtin-font]
+    python3 game/video.py out.mp4 [--builtin-font] [--whole]
+
+--whole: everything in one go, from the opening film to the result (else: title, round, result
+and the QR codes, as the bot test plays it).
 
 Runs the bot test with FISH_DX_FRAMES (one PNG per 0.1 s plus the list of tones), turns the tones
 into a square-wave sound track like the brick's speaker, and joins both with ffmpeg.
@@ -48,7 +51,8 @@ def main():
         env["FISH_DX_FONTS"] = "builtin"
     with tempfile.TemporaryDirectory() as d:
         env["FISH_DX_FRAMES"] = d
-        subprocess.run(["cargo", "test", "-q", "-p", "fishing-dx-checks", "--test", "fish_duel_dx"], cwd=ROOT, env=env, check=True)
+        which = ["--", "--ignored", "whole_game"] if "--whole" in sys.argv else ["bots_play_a_round"]
+        subprocess.run(["cargo", "test", "-q", "-p", "fishing-dx-checks", "--test", "fish_duel_dx"] + which, cwd=ROOT, env=env, check=True)
         frames = sorted(pathlib.Path(d).glob("f*.png"))
         tones = [tuple(float(v) for v in line.split()) for line in (pathlib.Path(d) / "sound.txt").read_text().splitlines() if line.strip()]
         wav = pathlib.Path(d) / "sound.wav"
