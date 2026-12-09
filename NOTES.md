@@ -4,6 +4,21 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## The opening film (3-D camera)
+- Owner asked for a film at the start with a 3-D camera move. `intro()` runs once when the
+  program starts (not in a replay; `var i_on = 1`, the tests start with 0 by changing that line
+  of the source, `Game::made(ips, true)` keeps it): a wire model of the boat (23 corners
+  `i_x/i_y/i_z`, 28 edges written out as `screen.line` calls) on a 5 x 5 net of lines, seen by
+  a camera that circles it (`project()`: turn by `i_ang`, look down at the middle from height
+  `i_h` and distance `i_r`, divide by depth, focal length 150). 300 degrees around, from
+  300 / 110 to 115 / 26, eased; horizon line and sun; the name comes up at 4.3 s. Any button ends it.
+- **The compiler shows the screen at the end of every loop round that drew something.** A
+  drawing loop therefore shows half-made pictures (and costs an update each round). Loops in
+  the intro and in the winner's show only work things out; drawing is written out call by call
+  (`leap(k)`, `rocket(k)`, `ray(a)`, `spark(a)` for the show).
+- Test `opening_film` (slow brick model: more than 25 different pictures in 6 s, the boat stays
+  in the picture and grows, a button ends it). No sound in the film.
+
 ## The video is worked out, not recorded
 - Owner: the page should compute the video instead of playing the whole round. `render.js`:
   every picture of the replay goes into a `VideoEncoder` (H.264), the tones are rendered with

@@ -201,6 +201,40 @@ var qs = 0
 var qled = 0
 var qpress = False
 var qz = 0
+# ---- the opening film: the boat as a wire model in space, seen by a camera that circles it.
+# i_on: 1 = the film is shown when the program starts. Corners (x to the bow, y up, z to the
+# side) and the edges between them: 0-3 deck, 4-7 keel, 8 bow, 9-16 cabin, 17-22 the two rods
+# with their lines down to the water. (The screen is shown at the end of every loop round that
+# drew something: so loops only work out where things are, and the lines are drawn one by one.)
+var i_on = 1
+var i_x = [-24, 24, 24, -24, -16, 16, 16, -16, 34, -10, 4, 4, -10, -10, 4, 4, -10, -6, -6, -6, 10, 10, 10]
+var i_y = [6, 6, 6, 6, 0, 0, 0, 0, 7, 6, 6, 6, 6, 17, 17, 17, 17, 6, 26, 0, 6, 26, 0]
+var i_z = [-8, -8, 8, 8, -5, -5, 5, 5, 0, -5, -5, 5, 5, -5, -5, 5, 5, 8, 34, 34, -8, -34, -34]
+# the ends of the 10 lines of the net on the water, on the screen
+var i_gx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_gy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+# where the corners are on the screen
+var i_sx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_sy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+# the camera: seconds, angle around the boat, distance, height, and the sines that come from it
+var i_t = 0
+var i_ang = 0
+var i_r = 0
+var i_h = 0
+var i_ca = 0
+var i_sa = 0
+var i_cb = 0
+var i_sb = 0
+var i_e = 0
+var i_n = 0
+var i_k = 0
+var i_d = 0
+var i_px = 0
+var i_py = 0
+var i_qx = 0
+var i_qy = 0
+var i_bob = 0
+var i_ux = 0
 # the winner's show: 1 while it plays, rockets that have gone off, 0..1 while the points count up
 var v_on = 0
 var v_b = 0
@@ -1287,6 +1321,64 @@ def tutorial():
         f_x[n1] = 20 + 45 * n1
         n1 = n1 + 1
 
+# (The screen is shown at the end of every loop round that drew something, so the show has no
+# loops that draw: its parts are blocks that are called one by one.)
+# golden fish k of three leaps over the boat
+def leap(k):
+    vu = (anim - 1.65 - 0.3 * k) / 0.9
+    vc = 89 - vd * 62 + vd * 36 * k
+    if vu > 0 and vu < 1:
+        fish_g(vc + vd * 44 * vu, 30 - 27 * sin(180 * vu), vd, wag)
+        if vu < 0.3:
+            screen.circle(vc, 31, 3 + 22 * vu)
+        if vu > 0.75:
+            screen.circle(vc + vd * 44, 31, 3 + 22 * (vu - 0.75))
+
+# one ray of a bursting rocket at (vc, vs), radius vr, turned by vk
+def ray(a):
+    screen.line(vc + (vr - 7) * cos(a + vk), vs + (vr - 7) * sin(a + vk), vc + vr * cos(a + vk), vs + vr * sin(a + vk), invert=True)
+
+# one falling spark of it (vy lower)
+def spark(a):
+    screen.rect(vc + vr * cos(a + vk), vs + vr * sin(a + vk) + vy, 2, 2, fill=True, invert=True)
+
+# rocket k of three at night second vu: it climbs, bursts into ten rays, the sparks fall
+def rocket(k):
+    if vu >= 0.4 * k:
+        ve = (vu - 0.4 * k) % 1.2 - 0.25
+        vn = vn + floor((vu - 0.4 * k - 0.25) / 1.2) + 1
+        vc = 36 + 53 * k
+        vs = 30 - 9 * (k % 2)
+        vk = 18 * k
+        if ve < 0:
+            screen.line(vc, vs + 6 - 110 * ve, vc, vs + 14 - 110 * ve, invert=True)
+        elif ve < 0.45:
+            vr = 5 + 40 * ve
+            ray(0)
+            ray(36)
+            ray(72)
+            ray(108)
+            ray(144)
+            ray(180)
+            ray(216)
+            ray(252)
+            ray(288)
+            ray(324)
+        else:
+            vr = 23 + 6 * (ve - 0.45)
+            vy = 60 * (ve - 0.45) * (ve - 0.45)
+            if ve < 0.75 or wag2 > 0:
+                spark(0)
+                spark(36)
+                spark(72)
+                spark(108)
+                spark(144)
+                spark(180)
+                spark(216)
+                spark(252)
+                spark(288)
+                spark(324)
+
 # ---- the winner's show, 5.6 seconds before the result (anim is its clock):
 # the winner pulls the cup from the sea bed, golden fish leap over the boat, then fireworks
 # at night over the winner's name. The loser has an old boot on the line.
@@ -1322,49 +1414,17 @@ def victory():
             screen.line(vx, 15, vx, 18)
             trophy(vx, 18 + wag, 1)
             # three golden fish leap over the boat, one after the other
-            vk = 0
-            repeat 3:
-                vu = (anim - 1.65 - 0.3 * vk) / 0.9
-                vc = 89 - vd * 62 + vd * 36 * vk
-                if vu > 0 and vu < 1:
-                    fish_g(vc + vd * 44 * vu, 30 - 27 * sin(180 * vu), vd, wag)
-                    if vu < 0.3:
-                        screen.circle(vc, 31, 3 + 22 * vu)
-                    if vu > 0.75:
-                        screen.circle(vc + vd * 44, 31, 3 + 22 * (vu - 0.75))
-                vk = vk + 1
+            leap(0)
+            leap(1)
+            leap(2)
     else:
         # night: white on black
         vu = anim - 3.2
         screen.rect(0, 0, 178, 128, fill=True)
         vn = 0
-        vk = 0
-        repeat 3:
-            if vu >= 0.4 * vk:
-                ve = (vu - 0.4 * vk) % 1.2 - 0.25
-                vn = vn + floor((vu - 0.4 * vk - 0.25) / 1.2) + 1
-                vc = 36 + 53 * vk
-                vs = 30 - 9 * (vk % 2)
-                if ve < 0:
-                    # the rocket climbs
-                    screen.line(vc, vs + 6 - 110 * ve, vc, vs + 14 - 110 * ve, invert=True)
-                elif ve < 0.45:
-                    # it bursts: ten rays
-                    vr = 5 + 40 * ve
-                    va = 18 * vk
-                    repeat 10:
-                        screen.line(vc + (vr - 7) * cos(va), vs + (vr - 7) * sin(va), vc + vr * cos(va), vs + vr * sin(va), invert=True)
-                        va = va + 36
-                else:
-                    # the sparks fall and go out
-                    vr = 23 + 6 * (ve - 0.45)
-                    vy = 60 * (ve - 0.45) * (ve - 0.45)
-                    va = 18 * vk
-                    if ve < 0.75 or wag2 > 0:
-                        repeat 10:
-                            screen.rect(vc + vr * cos(va), vs + vr * sin(va) + vy, 2, 2, fill=True, invert=True)
-                            va = va + 36
-            vk = vk + 1
+        rocket(0)
+        rocket(1)
+        rocket(2)
         # every rocket that goes off pops
         if vn > v_b:
             v_b = vn
@@ -1416,6 +1476,121 @@ def result_panel():
             screen.text("中鍵再玩 下鍵回放", 37, 104)
         else:
             screen.text("上鍵：完整回放", 47, 104)
+
+# The point (x, y, z) as the camera sees it: (i_px, i_py) on the screen. The camera stands
+# i_r away at height i_h, turned by i_ang around the boat, and looks at the middle of it.
+def project(x, y, z):
+    i_qx = x * i_ca - z * i_sa
+    i_qy = x * i_sa + z * i_ca + i_r
+    i_d = max(i_qy * i_cb - (y - i_h) * i_sb, 20)
+    i_px = 89 + 150 * i_qx / i_d
+    i_py = 62 - 150 * ((y - i_h) * i_cb + i_qy * i_sb) / i_d
+
+# The opening film, 6.5 seconds (any button ends it): the camera flies around the boat, from
+# far and high to near and low, over a net of lines on the water; the sun stands on the
+# horizon; then the name comes up.
+def intro():
+    timer(2).reset()
+    i_t = 0
+    while i_t < 6.5 and not (button.center or button.left or button.right or button.up or button.down):
+        i_t = timer(2)
+        # ease in and out
+        i_e = min(i_t / 5.5, 1)
+        i_e = i_e * i_e * (3 - 2 * i_e)
+        i_ang = 25 + 300 * i_e
+        i_r = 300 - 185 * i_e
+        i_h = 110 - 84 * i_e
+        i_ca = cos(i_ang)
+        i_sa = sin(i_ang)
+        i_d = sqrt(i_r * i_r + i_h * i_h)
+        i_cb = i_r / i_d
+        i_sb = i_h / i_d
+        # the water: a net of 5 x 5 lines
+        i_n = -90
+        i_k = 0
+        repeat 5:
+            project(i_n, 0, -90)
+            i_gx[i_k] = i_px
+            i_gy[i_k] = i_py
+            project(i_n, 0, 90)
+            i_gx[i_k + 1] = i_px
+            i_gy[i_k + 1] = i_py
+            project(-90, 0, i_n)
+            i_gx[i_k + 2] = i_px
+            i_gy[i_k + 2] = i_py
+            project(90, 0, i_n)
+            i_gx[i_k + 3] = i_px
+            i_gy[i_k + 3] = i_py
+            i_n = i_n + 45
+            i_k = i_k + 4
+        # the boat rides the waves (the ends of the lines stay in the water)
+        i_bob = 1.5 * sin(220 * i_t)
+        i_n = 0
+        repeat 23:
+            if i_n == 19 or i_n == 22:
+                project(1.5 * i_x[i_n], 0, 1.5 * i_z[i_n])
+            else:
+                project(1.5 * i_x[i_n], 1.5 * i_y[i_n] + i_bob, 1.5 * i_z[i_n])
+            i_sx[i_n] = i_px
+            i_sy[i_n] = i_py
+            i_n = i_n + 1
+        screen.clear()
+        # the horizon, and the sun when the camera looks its way
+        i_qy = 62 - 150 * i_h / i_r
+        screen.line(0, i_qy, 177, i_qy)
+        i_d = (i_ang + 250) % 360 - 180
+        if abs(i_d) < 55:
+            screen.circle(89 + 150 * tan(i_d), i_qy - 12, 9)
+            screen.circle(89 + 150 * tan(i_d), i_qy - 12, 12 + wag)
+        screen.line(i_gx[0], i_gy[0], i_gx[1], i_gy[1])
+        screen.line(i_gx[2], i_gy[2], i_gx[3], i_gy[3])
+        screen.line(i_gx[4], i_gy[4], i_gx[5], i_gy[5])
+        screen.line(i_gx[6], i_gy[6], i_gx[7], i_gy[7])
+        screen.line(i_gx[8], i_gy[8], i_gx[9], i_gy[9])
+        screen.line(i_gx[10], i_gy[10], i_gx[11], i_gy[11])
+        screen.line(i_gx[12], i_gy[12], i_gx[13], i_gy[13])
+        screen.line(i_gx[14], i_gy[14], i_gx[15], i_gy[15])
+        screen.line(i_gx[16], i_gy[16], i_gx[17], i_gy[17])
+        screen.line(i_gx[18], i_gy[18], i_gx[19], i_gy[19])
+        screen.line(i_sx[0], i_sy[0], i_sx[1], i_sy[1])
+        screen.line(i_sx[1], i_sy[1], i_sx[2], i_sy[2])
+        screen.line(i_sx[2], i_sy[2], i_sx[3], i_sy[3])
+        screen.line(i_sx[3], i_sy[3], i_sx[0], i_sy[0])
+        screen.line(i_sx[4], i_sy[4], i_sx[5], i_sy[5])
+        screen.line(i_sx[5], i_sy[5], i_sx[6], i_sy[6])
+        screen.line(i_sx[6], i_sy[6], i_sx[7], i_sy[7])
+        screen.line(i_sx[7], i_sy[7], i_sx[4], i_sy[4])
+        screen.line(i_sx[0], i_sy[0], i_sx[4], i_sy[4])
+        screen.line(i_sx[1], i_sy[1], i_sx[5], i_sy[5])
+        screen.line(i_sx[2], i_sy[2], i_sx[6], i_sy[6])
+        screen.line(i_sx[3], i_sy[3], i_sx[7], i_sy[7])
+        screen.line(i_sx[1], i_sy[1], i_sx[8], i_sy[8])
+        screen.line(i_sx[2], i_sy[2], i_sx[8], i_sy[8])
+        screen.line(i_sx[5], i_sy[5], i_sx[8], i_sy[8])
+        screen.line(i_sx[6], i_sy[6], i_sx[8], i_sy[8])
+        screen.line(i_sx[13], i_sy[13], i_sx[14], i_sy[14])
+        screen.line(i_sx[14], i_sy[14], i_sx[15], i_sy[15])
+        screen.line(i_sx[15], i_sy[15], i_sx[16], i_sy[16])
+        screen.line(i_sx[16], i_sy[16], i_sx[13], i_sy[13])
+        screen.line(i_sx[9], i_sy[9], i_sx[13], i_sy[13])
+        screen.line(i_sx[10], i_sy[10], i_sx[14], i_sy[14])
+        screen.line(i_sx[11], i_sy[11], i_sx[15], i_sy[15])
+        screen.line(i_sx[12], i_sy[12], i_sx[16], i_sy[16])
+        screen.line(i_sx[17], i_sy[17], i_sx[18], i_sy[18])
+        screen.line(i_sx[18], i_sy[18], i_sx[19], i_sy[19])
+        screen.line(i_sx[20], i_sy[20], i_sx[21], i_sy[21])
+        screen.line(i_sx[21], i_sy[21], i_sx[22], i_sy[22])
+        screen.circle(i_sx[19], i_sy[19], 2 + wag)
+        screen.circle(i_sx[22], i_sy[22], 2 + wag)
+        wag = floor(i_t * 3) % 2
+        # the name comes up from below
+        if i_t > 4.3:
+            i_k = max(128 - 110 * (i_t - 4.3), 88)
+            panel(29, i_k, 120, 37)
+            screen.text("釣魚對決", 41, i_k + 3, font=2)
+            screen.text("- DX -", 65, i_k + 27, font=1)
+        wait 0.02
+    wait until not (button.center or button.left or button.right or button.up or button.down)
 
 # white box with a frame and a shadow
 def panel(x, y, w, h):
@@ -1666,6 +1841,8 @@ repeat 4:
 wait 0.1
 if button.left and button.right:
     rp_mode = 1
+if rp_mode == 0 and i_on == 1:
+    intro()
 forever:
     # ------------------------------------------------------------ title
     set_led(0)

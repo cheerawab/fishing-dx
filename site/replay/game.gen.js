@@ -87,7 +87,7 @@ export function makeGame(screen, env) {
     tk_skip: 0,
     rnd_x: 1,
     rp_mode: 0,
-    rp_prog: 21608,
+    rp_prog: 60088,
     rp_seed: 0,
     rp_n: 0,
     rp_check: [0, 0, 0],
@@ -181,6 +181,32 @@ export function makeGame(screen, env) {
     qled: 0,
     qpress: false,
     qz: 0,
+    i_on: 1,
+    i_x: [-24, 24, 24, -24, -16, 16, 16, -16, 34, -10, 4, 4, -10, -10, 4, 4, -10, -6, -6, -6, 10, 10, 10],
+    i_y: [6, 6, 6, 6, 0, 0, 0, 0, 7, 6, 6, 6, 6, 17, 17, 17, 17, 6, 26, 0, 6, 26, 0],
+    i_z: [-8, -8, 8, 8, -5, -5, 5, 5, 0, -5, -5, 5, 5, -5, -5, 5, 5, 8, 34, 34, -8, -34, -34],
+    i_gx: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    i_gy: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    i_sx: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    i_sy: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    i_t: 0,
+    i_ang: 0,
+    i_r: 0,
+    i_h: 0,
+    i_ca: 0,
+    i_sa: 0,
+    i_cb: 0,
+    i_sb: 0,
+    i_e: 0,
+    i_n: 0,
+    i_k: 0,
+    i_d: 0,
+    i_px: 0,
+    i_py: 0,
+    i_qx: 0,
+    i_qy: 0,
+    i_bob: 0,
+    i_ux: 0,
     v_on: 0,
     v_b: 0,
     v_up: 1,
@@ -1422,6 +1448,66 @@ export function makeGame(screen, env) {
         screen.rect(164, 11, 4, 2, {fill: true});
     }
   }
+  function leap(k) {
+    G.vu = (G.anim - 1.65 - 0.3 * k) / 0.9;
+    G.vc = 89 - G.vd * 62 + G.vd * 36 * k;
+    if (G.vu > 0 && G.vu < 1) {
+        fish_g(G.vc + G.vd * 44 * G.vu, 30 - 27 * sin(180 * G.vu), G.vd, G.wag);
+        if (G.vu < 0.3) {
+            screen.circle(G.vc, 31, 3 + 22 * G.vu);
+        }
+        if (G.vu > 0.75) {
+            screen.circle(G.vc + G.vd * 44, 31, 3 + 22 * (G.vu - 0.75));
+        }
+    }
+  }
+  function ray(a) {
+    screen.line(G.vc + (G.vr - 7) * cos(a + G.vk), G.vs + (G.vr - 7) * sin(a + G.vk), G.vc + G.vr * cos(a + G.vk), G.vs + G.vr * sin(a + G.vk), {invert: true});
+  }
+  function spark(a) {
+    screen.rect(G.vc + G.vr * cos(a + G.vk), G.vs + G.vr * sin(a + G.vk) + G.vy, 2, 2, {fill: true, invert: true});
+  }
+  function rocket(k) {
+    if (G.vu >= 0.4 * k) {
+        G.ve = (G.vu - 0.4 * k) % 1.2 - 0.25;
+        G.vn = G.vn + Math.floor((G.vu - 0.4 * k - 0.25) / 1.2) + 1;
+        G.vc = 36 + 53 * k;
+        G.vs = 30 - 9 * (k % 2);
+        G.vk = 18 * k;
+        if (G.ve < 0) {
+            screen.line(G.vc, G.vs + 6 - 110 * G.ve, G.vc, G.vs + 14 - 110 * G.ve, {invert: true});
+        }
+        else if (G.ve < 0.45) {
+            G.vr = 5 + 40 * G.ve;
+            ray(0);
+            ray(36);
+            ray(72);
+            ray(108);
+            ray(144);
+            ray(180);
+            ray(216);
+            ray(252);
+            ray(288);
+            ray(324);
+        }
+        else {
+            G.vr = 23 + 6 * (G.ve - 0.45);
+            G.vy = 60 * (G.ve - 0.45) * (G.ve - 0.45);
+            if (G.ve < 0.75 || G.wag2 > 0) {
+                spark(0);
+                spark(36);
+                spark(72);
+                spark(108);
+                spark(144);
+                spark(180);
+                spark(216);
+                spark(252);
+                spark(288);
+                spark(324);
+            }
+        }
+    }
+  }
   function victory() {
     G.vd = 3 - 2 * G.winner;
     G.vx = 44 + 90 * (G.winner - 1);
@@ -1452,59 +1538,18 @@ export function makeGame(screen, env) {
         else {
             screen.line(G.vx, 15, G.vx, 18);
             trophy(G.vx, 18 + G.wag, 1);
-            G.vk = 0;
-            for (let n_ = 3; n_ > 0; n_--) {
-                G.vu = (G.anim - 1.65 - 0.3 * G.vk) / 0.9;
-                G.vc = 89 - G.vd * 62 + G.vd * 36 * G.vk;
-                if (G.vu > 0 && G.vu < 1) {
-                    fish_g(G.vc + G.vd * 44 * G.vu, 30 - 27 * sin(180 * G.vu), G.vd, G.wag);
-                    if (G.vu < 0.3) {
-                        screen.circle(G.vc, 31, 3 + 22 * G.vu);
-                    }
-                    if (G.vu > 0.75) {
-                        screen.circle(G.vc + G.vd * 44, 31, 3 + 22 * (G.vu - 0.75));
-                    }
-                }
-                G.vk = G.vk + 1;
-            }
+            leap(0);
+            leap(1);
+            leap(2);
         }
     }
     else {
         G.vu = G.anim - 3.2;
         screen.rect(0, 0, 178, 128, {fill: true});
         G.vn = 0;
-        G.vk = 0;
-        for (let n_ = 3; n_ > 0; n_--) {
-            if (G.vu >= 0.4 * G.vk) {
-                G.ve = (G.vu - 0.4 * G.vk) % 1.2 - 0.25;
-                G.vn = G.vn + Math.floor((G.vu - 0.4 * G.vk - 0.25) / 1.2) + 1;
-                G.vc = 36 + 53 * G.vk;
-                G.vs = 30 - 9 * (G.vk % 2);
-                if (G.ve < 0) {
-                    screen.line(G.vc, G.vs + 6 - 110 * G.ve, G.vc, G.vs + 14 - 110 * G.ve, {invert: true});
-                }
-                else if (G.ve < 0.45) {
-                    G.vr = 5 + 40 * G.ve;
-                    G.va = 18 * G.vk;
-                    for (let n_ = 10; n_ > 0; n_--) {
-                        screen.line(G.vc + (G.vr - 7) * cos(G.va), G.vs + (G.vr - 7) * sin(G.va), G.vc + G.vr * cos(G.va), G.vs + G.vr * sin(G.va), {invert: true});
-                        G.va = G.va + 36;
-                    }
-                }
-                else {
-                    G.vr = 23 + 6 * (G.ve - 0.45);
-                    G.vy = 60 * (G.ve - 0.45) * (G.ve - 0.45);
-                    G.va = 18 * G.vk;
-                    if (G.ve < 0.75 || G.wag2 > 0) {
-                        for (let n_ = 10; n_ > 0; n_--) {
-                            screen.rect(G.vc + G.vr * cos(G.va), G.vs + G.vr * sin(G.va) + G.vy, 2, 2, {fill: true, invert: true});
-                            G.va = G.va + 36;
-                        }
-                    }
-                }
-            }
-            G.vk = G.vk + 1;
-        }
+        rocket(0);
+        rocket(1);
+        rocket(2);
         if (G.vn > G.v_b) {
             G.v_b = G.vn;
             G.sfx = 14;
@@ -1745,6 +1790,6 @@ export function makeGame(screen, env) {
     G.rnd_x = (G.rnd_x * 75 + 74) % 65537;
     G.r = lo + Math.floor(G.rnd_x * (hi - lo + 1) / 65537);
   }
-  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, port_bar, drop_fish, bait, use_item, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, victory, result_panel, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
+  Object.assign(F, { hl, tl, hw, vw, fish_s, fish_m, fish_l, fish_g, junk, chest, jelly, shark, hook, trophy, boat, rocks, qr_base, set_led, log_ev, spawn, step_fish, free_step, world, reset_players, reset_world, port_bar, drop_fish, bait, use_item, player, shark_step, jelly_step, cpu, fish, weed, bubble, draw_world, draw_shark, rig, hud, leap, ray, spark, rocket, victory, result_panel, panel, draw_game, qr_tables, qr_pair, make_qr, draw_qr, rnd });
   return { G, F };
 }

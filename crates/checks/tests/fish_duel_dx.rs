@@ -35,7 +35,16 @@ impl Game {
 
     /// `ips`: bytecode instructions per second of the simulated brick (None = the default).
     fn with_speed(ips: Option<f64>) -> Game {
-        let src = std::fs::read_to_string(root().join("fish_duel_dx.ev3s")).unwrap();
+        Game::made(ips, false)
+    }
+
+    /// `intro`: with the opening film (the other tests start at the title).
+    fn made(ips: Option<f64>, intro: bool) -> Game {
+        let mut src = std::fs::read_to_string(root().join("fish_duel_dx.ev3s")).unwrap();
+        assert!(src.contains("\nvar i_on = 1\n"));
+        if !intro {
+            src = src.replace("\nvar i_on = 1\n", "\nvar i_on = 0\n");
+        }
         let p = ev3_lang::parse(&src).unwrap();
         let c = compile(&p, &CompileOptions::default()).unwrap();
         // the brick's own fonts, if an EV3 Studio checkout with them is around (else the built-in ones)
@@ -1156,4 +1165,39 @@ fn ports_are_a_setting() {
     g.run(at + 0.3);
     assert!(g.vm.motor(1).running && g.vm.motor(1).power > 0.0, "motor B is pulled: {:?}", g.vm.motor(1).power);
     assert!(!g.vm.motor(0).running && !g.vm.motor(2).running && !g.vm.motor(3).running);
+}
+
+/// The opening film: 6.5 s of the boat as a wire model with the camera going around it, then
+/// the title. A button ends it early and does nothing else.
+#[test]
+fn opening_film() {
+    let mut g = Game::made(Some(SLOW_BRICK), true);
+    let mut pictures = std::collections::HashSet::new();
+    let mut boxes = vec![];
+    let mut t = 0.3;
+    while t < 6.2 {
+        g.run(t);
+        pictures.insert(g.vm.lcd().as_bytes().to_vec());
+        // the boat on the screen: the box around its corners
+        let (sx, sy) = (g.arr("i_sx"), g.arr("i_sy"));
+        let w = sx.iter().cloned().fold(f32::MIN, f32::max) - sx.iter().cloned().fold(f32::MAX, f32::min);
+        assert!(sx.iter().all(|x| *x > -20.0 && *x < 198.0) && sy.iter().all(|y| *y > -20.0 && *y < 128.0), "the boat stays in the picture at {t}: {sx:?} {sy:?}");
+        boxes.push(w);
+        if let Some(dir) = &g.frames {
+            std::fs::write(dir.join(format!("intro_{:03}.png", (t * 10.0).round() as u32)), g.vm.lcd().to_png(4)).unwrap();
+        }
+        t += 0.1;
+    }
+    assert!(pictures.len() > 25, "the camera moves: {} different pictures in 6 s on the slow brick", pictures.len());
+    assert!(boxes[boxes.len() - 1] > boxes[0] * 1.8, "the camera comes closer: {:?} -> {:?}", boxes[0], boxes[boxes.len() - 1]);
+    assert!(g.shows("釣魚對決", 41, 91, 2), "the name is up at the end\n{}", g.vm.lcd().to_ascii());
+    g.run(8.0);
+    assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("rp_n") == 0.0, "then the title\n{}", g.vm.lcd().to_ascii());
+
+    // CENTER in the film: straight to the title, no round
+    let mut g = Game::made(None, true);
+    g.run(1.0);
+    g.press_center(1.2);
+    g.run(3.0);
+    assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("i_t") < 1.6 && g.num("rp_n") == 0.0, "the button ended the film\n{}", g.vm.lcd().to_ascii());
 }
