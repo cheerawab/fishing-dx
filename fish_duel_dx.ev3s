@@ -134,7 +134,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 21856
+var rp_prog = 34562
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -2223,8 +2223,9 @@ def dive():
         screen.circle(i_sx[19], i_sy[19], 3)
         screen.circle(i_sx[22], i_sy[22], 3)
         if i_t > 3.2:
-            panel(49, 96, 80, 24)
-            screen.text("預備！", 57, 100, font=2)
+            # (a large Chinese character is 22 pixels high)
+            panel(47, 90, 84, 32)
+            screen.text("預備！", 56, 95, font=2)
         wait 0.02
     wait until not (button.center or button.left or button.right or button.up or button.down)
 

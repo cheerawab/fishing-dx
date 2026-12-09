@@ -1229,7 +1229,7 @@ fn film_before_the_round() {
     }
     assert!(pictures.len() > 15, "the camera moves: {} different pictures in 4 s on the slow brick", pictures.len());
     assert!(high > 60.0 && low < -55.0, "the camera goes from above the water to below it: {high} .. {low}");
-    assert!(g.shows("預備！", 57, 100, 2), "ready\n{}", g.vm.lcd().to_ascii());
+    assert!(g.shows("預備！", 56, 95, 2), "ready\n{}", g.vm.lcd().to_ascii());
     assert!(g.vm.sound_log().iter().any(|s| s.frequency == 262), "the dive has its sound");
     // then the countdown from 5, one number a second, and the round
     let mut seen = vec![];

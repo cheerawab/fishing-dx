@@ -1625,8 +1625,9 @@ def dive():
         screen.circle(i_sx[19], i_sy[19], 3)
         screen.circle(i_sx[22], i_sy[22], 3)
         if i_t > 3.2:
-            panel(49, 96, 80, 24)
-            screen.text("預備！", 57, 100, font=2)
+            # (a large Chinese character is 22 pixels high)
+            panel(47, 90, 84, 32)
+            screen.text("預備！", 56, 95, font=2)
         wait 0.02
     wait until not (button.center or button.left or button.right or button.up or button.down)
 
