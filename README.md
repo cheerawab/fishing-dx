@@ -4,6 +4,10 @@ LEGO MINDSTORMS EV3 主機上的雙人釣魚遊戲，用 [EV3 Studio](https://gi
 
 > 和 LEGO 集團沒有關係。LEGO、MINDSTORMS 是 LEGO 集團的商標。
 
+[![一局遊戲的畫面，點了看影片](site/media/fish-duel-dx.png)](https://cheerawab.github.io/fishing-dx/media/fish-duel-dx.mp4)
+
+▶ [看完整一局的影片（94 秒，有聲音）](https://cheerawab.github.io/fishing-dx/media/fish-duel-dx.mp4)：模擬器錄的，兩邊是測試用的機器人。重錄：`python3 game/video.py site/media/fish-duel-dx.mp4 --whole`。
+
 ## 怎麼玩
 
 需要的零件：EV3 主機、兩顆大型馬達、兩個觸碰感測器。預設 P1 接馬達 A 和感測器 1，P2 接馬達 D 和感測器 4；接在別的連接埠也可以，到設定裡改。
