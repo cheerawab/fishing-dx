@@ -134,7 +134,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 34562
+var rp_prog = 48630
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -258,52 +258,77 @@ var qs = 0
 var qled = 0
 var qpress = False
 var qz = 0
-# ---- the opening film: the boat as a wire model in space, seen by a camera that circles it.
-# i_on: 1 = the film is shown when the program starts. Corners (x to the bow, y up, z to the
-# side) and the edges between them: 0-3 deck, 4-7 keel, 8 bow, 9-16 cabin, 17-22 the two rods
-# with their lines down to the water. (The screen is shown at the end of every loop round that
+# ---- the two films (the opening when the program starts: i_on; the one before a round: s_on;
+# 1 = shown). One scene of wire in space, seen by a camera: x to the right, y up (0 = the water),
+# z away. It is laid out so that a camera straight from the side, 150 away and 28 under the
+# water, sees every part exactly where the game draws it: x = 89 + X, y = 34 - Y. Both films
+# end there, flatten the depth away (i_m: 0 = perspective .. 1 = flat) and the game's own
+# picture is wiped in over the wires. (The screen is shown at the end of every loop round that
 # drew something: so loops only work out where things are, and the lines are drawn one by one.)
 var i_on = 1
-var i_x = [-24, 24, 24, -24, -16, 16, 16, -16, 34, -10, 4, 4, -10, -10, 4, 4, -10, -6, -6, -6, 10, 10, 10]
-var i_y = [6, 6, 6, 6, 0, 0, 0, 0, 7, 6, 6, 6, 6, 17, 17, 17, 17, 6, 26, 0, 6, 26, 0]
-var i_z = [-8, -8, 8, 8, -5, -5, 5, 5, 0, -5, -5, 5, 5, -5, -5, 5, 5, 8, 34, 34, -8, -34, -34]
-# the ends of the 10 lines of the net on the water, on the screen
-var i_gx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-var i_gy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-# where the corners are on the screen
-var i_sx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-var i_sy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-# the camera: seconds, angle around the boat, distance, height, and the sines that come from it
+var s_on = 1
+# the boat: 0-3 rim, 4-7 bottom, 8-11 mast and flag, 12-17 the two anglers (seat, shoulder,
+# head), 18-23 their rods (hand, tip, hook; the hooks hang at i_hd)
+var i_x = [-33, 32, 32, -33, -27, 26, 26, -27, 0, 0, 6, 0, -21, -21, -21, 20, 20, 20, -27, -45, -45, 26, 45, 45]
+var i_y = [9, 9, 9, 9, 3, 3, 3, 3, 9, 23, 21, 19, 9, 16, 18.5, 9, 16, 18.5, 13, 22, 0, 13, 22, 0]
+var i_z = [-8, -8, 8, 8, -5, -5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_hd = [0, 0]
+# the weeds (where, how they sway, how far away), the bubbles' depth into the picture
+var i_wx = [-63, -12, 35, 58, 79]
+var i_wp = [0, 120, 200, 60, 150]
+var i_wz = [25, -35, 10, 45, -20]
+var i_bz = [30, -25, 15, -45, 40]
+# a fish and the shark: corners, how far along the body and how high
+var i_fl = [14, 2, 2, -8, -15, -15]
+var i_fh = [0, 6, -6, 0, 6, -6]
+var i_shl = [28, 8, 0, -8, -22, -34, -34, 3]
+var i_shh = [0, 7, 18, 7, 0, 11, -8, -7]
+var i_shon = 0
+# where all the corners are on the screen (filled by scene_calc)
+var i_sx = []
+var i_sy = []
+# the camera: seconds, angle around the boat, distance, height, the height it looks at, how
+# far it is from there, and the sines that come from it
 var i_t = 0
 var i_ang = 0
 var i_r = 0
 var i_h = 0
+var i_ty = 0
+var i_dd = 0
+var i_m = 0
 var i_ca = 0
 var i_sa = 0
 var i_cb = 0
 var i_sb = 0
 var i_e = 0
+var i_e6 = 0
 var i_n = 0
 var i_k = 0
+var i_j = 0
 var i_d = 0
 var i_px = 0
 var i_py = 0
 var i_qx = 0
 var i_qy = 0
 var i_bob = 0
-# ---- the film before a round (s_on: 1 = shown). i_ty: the height the camera looks at.
-# A fish of wire: 6 corners, how far along it (i_fl) and how high (i_fh); two of them on the screen.
-var s_on = 1
-var i_ty = 0
-var i_fl = [14, 2, 2, -8, -15, -15]
-var i_fh = [0, 6, -6, 0, 6, -6]
-var i_fx = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-var i_fy = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var i_wt = 0
+var i_fw = 0
+var i_x0 = 0
+var i_z0 = 0
 var i_w = 0
 var i_wc = 0
 var i_ws = 0
 var i_u = 0
-var i_ux = 0
+var i_s = 0
+var i_cx = 0
+var i_cy = 0
+var i_cz = 0
+var i_hx = 0
+var i_hz = 0
+var i_tx = 0
+var i_tq = 0
+var i_th = 0
+var i_hz2 = 0
 # the winner's show: 1 while it plays, rockets that have gone off, 0..1 while the points count up
 var v_on = 0
 var v_b = 0
@@ -2088,253 +2113,459 @@ def result_panel():
             screen.text("上鍵：完整回放", 47, 104)
 
 # The point (x, y, z) as the camera sees it: (i_px, i_py) on the screen. The camera stands
-# i_r away at height i_h, turned by i_ang around the boat, and looks at the middle of it.
+# i_r away at height i_h, turned by i_ang around the middle, and looks at height i_ty there.
+# i_m flattens the picture: every point as if it were as far away as the middle.
 def project(x, y, z):
     i_qx = x * i_ca - z * i_sa
     i_qy = x * i_sa + z * i_ca + i_r
     i_d = max(i_qy * i_cb - (y - i_h) * i_sb, 20)
+    i_d = i_d + (i_dd - i_d) * i_m
     i_px = 89 + 150 * i_qx / i_d
     i_py = 62 - 150 * ((y - i_h) * i_cb + i_qy * i_sb) / i_d
 
-# The film before a round, 4.4 seconds (any button ends it): the camera starts high above the
-# boat, swings around it and dives under water, down along the fishing lines to the hooks,
-# where two fish circle. Above it the net of the surface, below it the net of the sea bed.
+def scene_init():
+    if len(i_sx) == 0:
+        repeat 133:
+            i_sx.append(0)
+            i_sy.append(0)
+
+# Where the 133 corners of the scene are for the camera of this moment (draws nothing):
+# 0.. the waves, 5 rows of 7; 35.. the sea bed; 51.. 5 weeds; 66.. the boat; 90.. 4 fish;
+# 114.. 5 bubbles; 119.. 2 gulls; 125.. the shark.
+def scene_calc():
+    i_ca = cos(i_ang)
+    i_sa = sin(i_ang)
+    i_dd = sqrt(i_r * i_r + (i_h - i_ty) * (i_h - i_ty))
+    i_cb = i_r / i_dd
+    i_sb = (i_h - i_ty) / i_dd
+    # weeds and bubbles sway by the film's clock, at the end by the game's (they must meet)
+    i_wt = i_t * (1 - i_m) + anim * i_m
+    i_fw = floor(i_t * 2.5) % 2
+    i_n = 0
+    # the waves run over the water
+    i_z0 = -60
+    repeat 5:
+        i_x0 = -90
+        repeat 7:
+            project(i_x0, 2.5 * sin(i_x0 * 4 + i_z0 * 3 * (1 - i_m) + 260 * i_t), i_z0)
+            i_sx[i_n] = i_px
+            i_sy[i_n] = i_py
+            i_n = i_n + 1
+            i_x0 = i_x0 + 30
+        i_z0 = i_z0 + 30
+    # the sea bed, 85 down
+    i_z0 = -60
+    repeat 5:
+        project(-90, -85, i_z0)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        project(90, -85, i_z0)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        i_z0 = i_z0 + 30
+    i_x0 = -45
+    repeat 3:
+        project(i_x0, -85, -60)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        project(i_x0, -85, 60)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        i_x0 = i_x0 + 45
+    i_k = 0
+    repeat 5:
+        i_u = 3 * sin(i_wt * 100 + i_wp[i_k])
+        project(i_wx[i_k], -84, i_wz[i_k])
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        project(i_wx[i_k] + i_u, -76, i_wz[i_k])
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        project(i_wx[i_k] - i_u, -68, i_wz[i_k])
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        i_k = i_k + 1
+    # the boat rides the waves; the hooks hang deep and are reeled in as the picture flattens
+    i_bob = 1.5 * sin(220 * i_t) * (1 - i_m)
+    i_hd[0] = p_d[0] + 52 * (1 - i_m)
+    i_hd[1] = p_d[1] + 70 * (1 - i_m)
+    i_k = 0
+    repeat 24:
+        if i_k == 20:
+            project(-45, -2 - i_hd[0], 0)
+        elif i_k == 23:
+            project(45, -2 - i_hd[1], 0)
+        else:
+            project(i_x[i_k], i_y[i_k] + i_bob, i_z[i_k])
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        i_k = i_k + 1
+    # four fish circle the lines, two each way; at the end each swims to where the game has
+    # its fish (or out of the picture when there is none)
+    i_k = 0
+    repeat 4:
+        i_s = 1 - 2 * (i_k % 2)
+        i_w = i_s * (60 * i_t + 90 * i_k)
+        i_wc = cos(i_w)
+        i_ws = sin(i_w)
+        i_cx = (40 + 10 * i_k) * i_wc
+        i_cz = (40 + 10 * i_k) * i_ws
+        i_cy = -28 - 12 * i_k + 4 * sin(150 * i_t + 80 * i_k)
+        i_hx = 0 - i_s * i_ws
+        i_hz = i_s * i_wc
+        i_tx = 150 * i_s
+        i_tq = i_cy
+        i_th = i_s
+        if f_st[i_k] >= 0:
+            i_tx = f_x[i_k] - 89
+            i_tq = 34 - f_y[i_k]
+            i_th = 1
+            if f_v[i_k] < 0:
+                i_th = -1
+        i_cx = i_cx + (i_tx - i_cx) * i_m
+        i_cy = i_cy + (i_tq - i_cy) * i_m
+        i_cz = i_cz * (1 - i_m)
+        i_hx = i_hx + (i_th - i_hx) * i_m
+        i_hz = i_hz * (1 - i_m)
+        i_j = 0
+        repeat 6:
+            project(i_cx + i_hx * i_fl[i_j], i_cy + i_fh[i_j], i_cz + i_hz * i_fl[i_j])
+            i_sx[i_n] = i_px
+            i_sy[i_n] = i_py
+            i_n = i_n + 1
+            i_j = i_j + 1
+        i_k = i_k + 1
+    # the game's bubbles, rising
+    i_k = 0
+    repeat 5:
+        project(b_x[i_k] - 89 + 2 * sin(i_wt * 150 + i_k * 70), min(34 - b_y[i_k] + (i_t * 14 + 11 * i_k) % 30 * (1 - i_m), -3), i_bz[i_k] * (1 - i_m))
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        i_k = i_k + 1
+    # two gulls circle high above the boat
+    i_k = 0
+    repeat 2:
+        i_w = 50 * i_t + 180 * i_k + 40
+        i_wc = cos(i_w)
+        i_ws = sin(i_w)
+        i_cy = 72 + 12 * i_k
+        i_u = 5 * (2 * i_fw - 1)
+        project(62 * i_wc, i_cy + i_u, 62 * i_ws)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        project(70 * i_wc, i_cy, 70 * i_ws)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        project(78 * i_wc, i_cy + i_u, 78 * i_ws)
+        i_sx[i_n] = i_px
+        i_sy[i_n] = i_py
+        i_n = i_n + 1
+        i_k = i_k + 1
+    # the shark passes behind the lines once
+    i_x0 = -240 + 100 * i_t
+    i_shon = 0
+    if abs(i_x0) < 105:
+        i_shon = 1
+        i_k = 0
+        repeat 8:
+            project(i_x0 + i_shl[i_k], -50 + i_shh[i_k], 42)
+            i_sx[i_n] = i_px
+            i_sy[i_n] = i_py
+            i_n = i_n + 1
+            i_k = i_k + 1
+
+# draws the scene scene_calc() worked out (no loops in here)
+def scene_draw():
+    # above the water: the horizon, the sun and an island with its lighthouse, each when the
+    # camera looks its way
+    if i_h > 3 and i_m < 0.5:
+        i_hz2 = 62 - 150 * (i_h - i_ty) / i_r
+        if i_hz2 > -40:
+            screen.line(0, i_hz2, 177, i_hz2)
+            i_d = (i_ang + 250) % 360 - 180
+            if abs(i_d) < 55:
+                i_qx = 89 + 150 * tan(i_d)
+                screen.circle(i_qx, i_hz2 - 14, 9)
+                screen.circle(i_qx, i_hz2 - 14, 12 + i_fw)
+                screen.line(i_qx - 20, i_hz2 - 14, i_qx - 16, i_hz2 - 14)
+                screen.line(i_qx + 16, i_hz2 - 14, i_qx + 20, i_hz2 - 14)
+                screen.line(i_qx, i_hz2 - 34, i_qx, i_hz2 - 30)
+            i_d = (i_ang + 80) % 360 - 180
+            if abs(i_d) < 55:
+                i_qx = 89 + 150 * tan(i_d)
+                screen.line(i_qx - 26, i_hz2, i_qx - 10, i_hz2 - 8)
+                screen.line(i_qx - 10, i_hz2 - 8, i_qx + 2, i_hz2 - 5)
+                screen.line(i_qx + 2, i_hz2 - 5, i_qx + 12, i_hz2 - 11)
+                screen.line(i_qx + 12, i_hz2 - 11, i_qx + 30, i_hz2)
+                screen.rect(i_qx + 10, i_hz2 - 23, 4, 12)
+                screen.line(i_qx + 9, i_hz2 - 24, i_qx + 14, i_hz2 - 24)
+                if i_fw > 0:
+                    screen.circle(i_qx + 12, i_hz2 - 27, 3)
+                    screen.line(i_qx + 17, i_hz2 - 27, i_qx + 24, i_hz2 - 29)
+                    screen.line(i_qx + 7, i_hz2 - 27, i_qx, i_hz2 - 29)
+    screen.line(i_sx[0], i_sy[0], i_sx[1], i_sy[1])
+    screen.line(i_sx[1], i_sy[1], i_sx[2], i_sy[2])
+    screen.line(i_sx[2], i_sy[2], i_sx[3], i_sy[3])
+    screen.line(i_sx[3], i_sy[3], i_sx[4], i_sy[4])
+    screen.line(i_sx[4], i_sy[4], i_sx[5], i_sy[5])
+    screen.line(i_sx[5], i_sy[5], i_sx[6], i_sy[6])
+    screen.line(i_sx[7], i_sy[7], i_sx[8], i_sy[8])
+    screen.line(i_sx[8], i_sy[8], i_sx[9], i_sy[9])
+    screen.line(i_sx[9], i_sy[9], i_sx[10], i_sy[10])
+    screen.line(i_sx[10], i_sy[10], i_sx[11], i_sy[11])
+    screen.line(i_sx[11], i_sy[11], i_sx[12], i_sy[12])
+    screen.line(i_sx[12], i_sy[12], i_sx[13], i_sy[13])
+    screen.line(i_sx[14], i_sy[14], i_sx[15], i_sy[15])
+    screen.line(i_sx[15], i_sy[15], i_sx[16], i_sy[16])
+    screen.line(i_sx[16], i_sy[16], i_sx[17], i_sy[17])
+    screen.line(i_sx[17], i_sy[17], i_sx[18], i_sy[18])
+    screen.line(i_sx[18], i_sy[18], i_sx[19], i_sy[19])
+    screen.line(i_sx[19], i_sy[19], i_sx[20], i_sy[20])
+    screen.line(i_sx[21], i_sy[21], i_sx[22], i_sy[22])
+    screen.line(i_sx[22], i_sy[22], i_sx[23], i_sy[23])
+    screen.line(i_sx[23], i_sy[23], i_sx[24], i_sy[24])
+    screen.line(i_sx[24], i_sy[24], i_sx[25], i_sy[25])
+    screen.line(i_sx[25], i_sy[25], i_sx[26], i_sy[26])
+    screen.line(i_sx[26], i_sy[26], i_sx[27], i_sy[27])
+    screen.line(i_sx[28], i_sy[28], i_sx[29], i_sy[29])
+    screen.line(i_sx[29], i_sy[29], i_sx[30], i_sy[30])
+    screen.line(i_sx[30], i_sy[30], i_sx[31], i_sy[31])
+    screen.line(i_sx[31], i_sy[31], i_sx[32], i_sy[32])
+    screen.line(i_sx[32], i_sy[32], i_sx[33], i_sy[33])
+    screen.line(i_sx[33], i_sy[33], i_sx[34], i_sy[34])
+    screen.line(i_sx[0], i_sy[0], i_sx[7], i_sy[7])
+    screen.line(i_sx[7], i_sy[7], i_sx[14], i_sy[14])
+    screen.line(i_sx[14], i_sy[14], i_sx[21], i_sy[21])
+    screen.line(i_sx[21], i_sy[21], i_sx[28], i_sy[28])
+    screen.line(i_sx[3], i_sy[3], i_sx[10], i_sy[10])
+    screen.line(i_sx[10], i_sy[10], i_sx[17], i_sy[17])
+    screen.line(i_sx[17], i_sy[17], i_sx[24], i_sy[24])
+    screen.line(i_sx[24], i_sy[24], i_sx[31], i_sy[31])
+    screen.line(i_sx[6], i_sy[6], i_sx[13], i_sy[13])
+    screen.line(i_sx[13], i_sy[13], i_sx[20], i_sy[20])
+    screen.line(i_sx[20], i_sy[20], i_sx[27], i_sy[27])
+    screen.line(i_sx[27], i_sy[27], i_sx[34], i_sy[34])
+    screen.line(i_sx[35], i_sy[35], i_sx[36], i_sy[36])
+    screen.line(i_sx[37], i_sy[37], i_sx[38], i_sy[38])
+    screen.line(i_sx[39], i_sy[39], i_sx[40], i_sy[40])
+    screen.line(i_sx[41], i_sy[41], i_sx[42], i_sy[42])
+    screen.line(i_sx[43], i_sy[43], i_sx[44], i_sy[44])
+    screen.line(i_sx[45], i_sy[45], i_sx[46], i_sy[46])
+    screen.line(i_sx[47], i_sy[47], i_sx[48], i_sy[48])
+    screen.line(i_sx[49], i_sy[49], i_sx[50], i_sy[50])
+    screen.line(i_sx[35], i_sy[35], i_sx[43], i_sy[43])
+    screen.line(i_sx[36], i_sy[36], i_sx[44], i_sy[44])
+    screen.line(i_sx[51], i_sy[51], i_sx[52], i_sy[52])
+    screen.line(i_sx[52], i_sy[52], i_sx[53], i_sy[53])
+    screen.line(i_sx[54], i_sy[54], i_sx[55], i_sy[55])
+    screen.line(i_sx[55], i_sy[55], i_sx[56], i_sy[56])
+    screen.line(i_sx[57], i_sy[57], i_sx[58], i_sy[58])
+    screen.line(i_sx[58], i_sy[58], i_sx[59], i_sy[59])
+    screen.line(i_sx[60], i_sy[60], i_sx[61], i_sy[61])
+    screen.line(i_sx[61], i_sy[61], i_sx[62], i_sy[62])
+    screen.line(i_sx[63], i_sy[63], i_sx[64], i_sy[64])
+    screen.line(i_sx[64], i_sy[64], i_sx[65], i_sy[65])
+    screen.line(i_sx[66], i_sy[66], i_sx[67], i_sy[67])
+    screen.line(i_sx[67], i_sy[67], i_sx[68], i_sy[68])
+    screen.line(i_sx[68], i_sy[68], i_sx[69], i_sy[69])
+    screen.line(i_sx[69], i_sy[69], i_sx[66], i_sy[66])
+    screen.line(i_sx[70], i_sy[70], i_sx[71], i_sy[71])
+    screen.line(i_sx[71], i_sy[71], i_sx[72], i_sy[72])
+    screen.line(i_sx[72], i_sy[72], i_sx[73], i_sy[73])
+    screen.line(i_sx[73], i_sy[73], i_sx[70], i_sy[70])
+    screen.line(i_sx[66], i_sy[66], i_sx[70], i_sy[70])
+    screen.line(i_sx[67], i_sy[67], i_sx[71], i_sy[71])
+    screen.line(i_sx[68], i_sy[68], i_sx[72], i_sy[72])
+    screen.line(i_sx[69], i_sy[69], i_sx[73], i_sy[73])
+    screen.line(i_sx[74], i_sy[74], i_sx[75], i_sy[75])
+    screen.line(i_sx[75], i_sy[75], i_sx[76], i_sy[76])
+    screen.line(i_sx[76], i_sy[76], i_sx[77], i_sy[77])
+    screen.line(i_sx[78], i_sy[78], i_sx[79], i_sy[79])
+    screen.line(i_sx[81], i_sy[81], i_sx[82], i_sy[82])
+    screen.line(i_sx[79], i_sy[79], i_sx[84], i_sy[84])
+    screen.line(i_sx[82], i_sy[82], i_sx[87], i_sy[87])
+    screen.line(i_sx[84], i_sy[84], i_sx[85], i_sy[85])
+    screen.line(i_sx[87], i_sy[87], i_sx[88], i_sy[88])
+    screen.line(i_sx[85], i_sy[85], i_sx[86], i_sy[86])
+    screen.line(i_sx[88], i_sy[88], i_sx[89], i_sy[89])
+    screen.line(i_sx[90], i_sy[90], i_sx[91], i_sy[91])
+    screen.line(i_sx[90], i_sy[90], i_sx[92], i_sy[92])
+    screen.line(i_sx[91], i_sy[91], i_sx[93], i_sy[93])
+    screen.line(i_sx[92], i_sy[92], i_sx[93], i_sy[93])
+    screen.line(i_sx[93], i_sy[93], i_sx[94], i_sy[94])
+    screen.line(i_sx[93], i_sy[93], i_sx[95], i_sy[95])
+    screen.line(i_sx[94], i_sy[94], i_sx[95], i_sy[95])
+    screen.line(i_sx[96], i_sy[96], i_sx[97], i_sy[97])
+    screen.line(i_sx[96], i_sy[96], i_sx[98], i_sy[98])
+    screen.line(i_sx[97], i_sy[97], i_sx[99], i_sy[99])
+    screen.line(i_sx[98], i_sy[98], i_sx[99], i_sy[99])
+    screen.line(i_sx[99], i_sy[99], i_sx[100], i_sy[100])
+    screen.line(i_sx[99], i_sy[99], i_sx[101], i_sy[101])
+    screen.line(i_sx[100], i_sy[100], i_sx[101], i_sy[101])
+    screen.line(i_sx[102], i_sy[102], i_sx[103], i_sy[103])
+    screen.line(i_sx[102], i_sy[102], i_sx[104], i_sy[104])
+    screen.line(i_sx[103], i_sy[103], i_sx[105], i_sy[105])
+    screen.line(i_sx[104], i_sy[104], i_sx[105], i_sy[105])
+    screen.line(i_sx[105], i_sy[105], i_sx[106], i_sy[106])
+    screen.line(i_sx[105], i_sy[105], i_sx[107], i_sy[107])
+    screen.line(i_sx[106], i_sy[106], i_sx[107], i_sy[107])
+    screen.line(i_sx[108], i_sy[108], i_sx[109], i_sy[109])
+    screen.line(i_sx[108], i_sy[108], i_sx[110], i_sy[110])
+    screen.line(i_sx[109], i_sy[109], i_sx[111], i_sy[111])
+    screen.line(i_sx[110], i_sy[110], i_sx[111], i_sy[111])
+    screen.line(i_sx[111], i_sy[111], i_sx[112], i_sy[112])
+    screen.line(i_sx[111], i_sy[111], i_sx[113], i_sy[113])
+    screen.line(i_sx[112], i_sy[112], i_sx[113], i_sy[113])
+    screen.line(i_sx[119], i_sy[119], i_sx[120], i_sy[120])
+    screen.line(i_sx[120], i_sy[120], i_sx[121], i_sy[121])
+    screen.line(i_sx[122], i_sy[122], i_sx[123], i_sy[123])
+    screen.line(i_sx[123], i_sy[123], i_sx[124], i_sy[124])
+    screen.circle(i_sx[80], i_sy[80], 3)
+    screen.circle(i_sx[83], i_sy[83], 3)
+    screen.circle(i_sx[86], i_sy[86] + 3, 2)
+    screen.circle(i_sx[89], i_sy[89] + 3, 2)
+    screen.circle(i_sx[114], i_sy[114], 1)
+    screen.circle(i_sx[115], i_sy[115], 2)
+    screen.circle(i_sx[116], i_sy[116], 1)
+    screen.circle(i_sx[117], i_sy[117], 2)
+    screen.circle(i_sx[118], i_sy[118], 1)
+    if i_shon == 1:
+        screen.line(i_sx[125], i_sy[125], i_sx[126], i_sy[126])
+        screen.line(i_sx[126], i_sy[126], i_sx[127], i_sy[127])
+        screen.line(i_sx[127], i_sy[127], i_sx[128], i_sy[128])
+        screen.line(i_sx[128], i_sy[128], i_sx[129], i_sy[129])
+        screen.line(i_sx[129], i_sy[129], i_sx[130], i_sy[130])
+        screen.line(i_sx[130], i_sy[130], i_sx[131], i_sy[131])
+        screen.line(i_sx[131], i_sy[131], i_sx[129], i_sy[129])
+        screen.line(i_sx[129], i_sy[129], i_sx[132], i_sy[132])
+        screen.line(i_sx[132], i_sy[132], i_sx[125], i_sy[125])
+        screen.circle(i_sx[125] - 6 * (i_sx[125] - i_sx[126]) / 20, i_sy[126] + 2, 1)
+
+# the game's own picture comes in from the left in 0.7 seconds, the rest stays white
+def wipe(since):
+    i_k = floor(min(max(since / 0.7, 0), 1) * 178)
+    if i_k < 178:
+        screen.rect(i_k, 0, 178 - i_k, 128, fill=True, invert=True)
+        screen.line(i_k, 0, i_k, 127)
+
+# The film before a round, 5 seconds (any button ends it): the camera looks straight down on
+# the boat from high up, spins and plunges into the water beside it, past the fish, the shark
+# and the weeds, and comes to rest at the side, exactly where the game looks from. There the
+# picture goes flat, the lines are reeled in, the game's own picture is wiped in over the
+# wires, and the countdown starts on it.
 def dive():
     timer(4).reset()
     i_t = 0
     sfx = 15
-    while i_t < 4.4 and not (button.center or button.left or button.right or button.up or button.down):
+    scene_init()
+    while i_t < 5 and not (button.center or button.left or button.right or button.up or button.down):
         i_t = timer(4)
-        i_e = min(i_t / 4, 1)
+        i_e = min(i_t / 3.6, 1)
         i_e = i_e * i_e * (3 - 2 * i_e)
-        i_ang = 200 + 140 * i_e
-        i_r = 230 - 90 * i_e
-        i_h = 80 - 150 * i_e
-        i_ty = 0 - 45 * i_e
-        i_ca = cos(i_ang)
-        i_sa = sin(i_ang)
-        i_d = sqrt(i_r * i_r + (i_h - i_ty) * (i_h - i_ty))
-        i_cb = i_r / i_d
-        i_sb = (i_h - i_ty) / i_d
-        # the nets: 3 x 3 lines on the surface, 3 x 3 on the sea bed
-        i_n = -60
-        i_k = 0
-        repeat 3:
-            project(i_n, 0, -60)
-            i_gx[i_k] = i_px
-            i_gy[i_k] = i_py
-            project(i_n, 0, 60)
-            i_gx[i_k + 1] = i_px
-            i_gy[i_k + 1] = i_py
-            project(-60, 0, i_n)
-            i_gx[i_k + 2] = i_px
-            i_gy[i_k + 2] = i_py
-            project(60, 0, i_n)
-            i_gx[i_k + 3] = i_px
-            i_gy[i_k + 3] = i_py
-            project(i_n, -95, -60)
-            i_gx[i_k + 12] = i_px
-            i_gy[i_k + 12] = i_py
-            project(i_n, -95, 60)
-            i_gx[i_k + 13] = i_px
-            i_gy[i_k + 13] = i_py
-            project(-60, -95, i_n)
-            i_gx[i_k + 14] = i_px
-            i_gy[i_k + 14] = i_py
-            project(60, -95, i_n)
-            i_gx[i_k + 15] = i_px
-            i_gy[i_k + 15] = i_py
-            i_n = i_n + 60
-            i_k = i_k + 4
-        # the boat without its cabin; the lines hang down to the hooks at depth 55 and 75
-        i_n = 0
-        repeat 23:
-            if i_n < 9 or i_n > 16:
-                if i_n == 19:
-                    project(1.5 * i_x[i_n], -55, 1.5 * i_z[i_n])
-                elif i_n == 22:
-                    project(1.5 * i_x[i_n], -75, 1.5 * i_z[i_n])
-                else:
-                    project(1.5 * i_x[i_n], 1.5 * i_y[i_n], 1.5 * i_z[i_n])
-                i_sx[i_n] = i_px
-                i_sy[i_n] = i_py
-            i_n = i_n + 1
-        # two fish swim around the lines, one each way: 6 corners each, turned to where they swim
-        i_k = 0
-        repeat 2:
-            i_w = (1 - 2 * i_k) * (70 * i_t + 150 * i_k)
-            i_wc = cos(i_w)
-            i_ws = sin(i_w)
-            i_n = 0
-            repeat 6:
-                i_u = (1 - 2 * i_k) * i_fl[i_n]
-                project(42 * i_wc - i_u * i_ws, -50 - 22 * i_k + i_fh[i_n], 42 * i_ws + i_u * i_wc)
-                i_fx[6 * i_k + i_n] = i_px
-                i_fy[6 * i_k + i_n] = i_py
-                i_n = i_n + 1
-            i_k = i_k + 1
-        screen.clear()
-        screen.line(i_gx[0], i_gy[0], i_gx[1], i_gy[1])
-        screen.line(i_gx[2], i_gy[2], i_gx[3], i_gy[3])
-        screen.line(i_gx[4], i_gy[4], i_gx[5], i_gy[5])
-        screen.line(i_gx[6], i_gy[6], i_gx[7], i_gy[7])
-        screen.line(i_gx[8], i_gy[8], i_gx[9], i_gy[9])
-        screen.line(i_gx[10], i_gy[10], i_gx[11], i_gy[11])
-        screen.line(i_gx[12], i_gy[12], i_gx[13], i_gy[13])
-        screen.line(i_gx[14], i_gy[14], i_gx[15], i_gy[15])
-        screen.line(i_gx[16], i_gy[16], i_gx[17], i_gy[17])
-        screen.line(i_gx[18], i_gy[18], i_gx[19], i_gy[19])
-        screen.line(i_gx[20], i_gy[20], i_gx[21], i_gy[21])
-        screen.line(i_gx[22], i_gy[22], i_gx[23], i_gy[23])
-        screen.line(i_sx[0], i_sy[0], i_sx[1], i_sy[1])
-        screen.line(i_sx[1], i_sy[1], i_sx[2], i_sy[2])
-        screen.line(i_sx[2], i_sy[2], i_sx[3], i_sy[3])
-        screen.line(i_sx[3], i_sy[3], i_sx[0], i_sy[0])
-        screen.line(i_sx[4], i_sy[4], i_sx[5], i_sy[5])
-        screen.line(i_sx[5], i_sy[5], i_sx[6], i_sy[6])
-        screen.line(i_sx[6], i_sy[6], i_sx[7], i_sy[7])
-        screen.line(i_sx[7], i_sy[7], i_sx[4], i_sy[4])
-        screen.line(i_sx[0], i_sy[0], i_sx[4], i_sy[4])
-        screen.line(i_sx[1], i_sy[1], i_sx[5], i_sy[5])
-        screen.line(i_sx[2], i_sy[2], i_sx[6], i_sy[6])
-        screen.line(i_sx[3], i_sy[3], i_sx[7], i_sy[7])
-        screen.line(i_sx[1], i_sy[1], i_sx[8], i_sy[8])
-        screen.line(i_sx[2], i_sy[2], i_sx[8], i_sy[8])
-        screen.line(i_sx[5], i_sy[5], i_sx[8], i_sy[8])
-        screen.line(i_sx[6], i_sy[6], i_sx[8], i_sy[8])
-        screen.line(i_sx[17], i_sy[17], i_sx[18], i_sy[18])
-        screen.line(i_sx[18], i_sy[18], i_sx[19], i_sy[19])
-        screen.line(i_sx[20], i_sy[20], i_sx[21], i_sy[21])
-        screen.line(i_sx[21], i_sy[21], i_sx[22], i_sy[22])
-        screen.line(i_fx[0], i_fy[0], i_fx[1], i_fy[1])
-        screen.line(i_fx[0], i_fy[0], i_fx[2], i_fy[2])
-        screen.line(i_fx[1], i_fy[1], i_fx[3], i_fy[3])
-        screen.line(i_fx[2], i_fy[2], i_fx[3], i_fy[3])
-        screen.line(i_fx[3], i_fy[3], i_fx[4], i_fy[4])
-        screen.line(i_fx[3], i_fy[3], i_fx[5], i_fy[5])
-        screen.line(i_fx[4], i_fy[4], i_fx[5], i_fy[5])
-        screen.line(i_fx[6], i_fy[6], i_fx[7], i_fy[7])
-        screen.line(i_fx[6], i_fy[6], i_fx[8], i_fy[8])
-        screen.line(i_fx[7], i_fy[7], i_fx[9], i_fy[9])
-        screen.line(i_fx[8], i_fy[8], i_fx[9], i_fy[9])
-        screen.line(i_fx[9], i_fy[9], i_fx[10], i_fy[10])
-        screen.line(i_fx[9], i_fy[9], i_fx[11], i_fy[11])
-        screen.line(i_fx[10], i_fy[10], i_fx[11], i_fy[11])
-        screen.circle(i_sx[19], i_sy[19], 3)
-        screen.circle(i_sx[22], i_sy[22], 3)
-        if i_t > 3.2:
+        i_ang = 90 + 270 * i_e
+        i_r = 40 + 110 * (2 * i_e - i_e * i_e)
+        i_h = 260 * (1 - i_e) - 28 * i_e - 90 * sin(180 * i_e) * i_e
+        i_ty = 0 - 28 * i_e
+        i_m = min(max((i_t - 2.8) / 1, 0), 1)
+        i_m = i_m * i_m * (3 - 2 * i_m)
+        if i_t < 4.55:
+            scene_calc()
+        if i_t > 3.8:
+            draw_game()
+            wipe(i_t - 3.8)
+        else:
+            screen.clear()
+        if i_t < 4.55:
+            scene_draw()
+        else:
             # (a large Chinese character is 22 pixels high)
-            panel(47, 90, 84, 32)
-            screen.text("預備！", 56, 95, font=2)
+            panel(47, 50, 84, 32)
+            screen.text("預備！", 56, 55, font=2)
         wait 0.02
     wait until not (button.center or button.left or button.right or button.up or button.down)
 
-# The opening film, 6.5 seconds (any button ends it): the camera flies around the boat, from
-# far and high to near and low, over a net of lines on the water; the sun stands on the
-# horizon; then the name comes up.
+# The opening film, 6.7 seconds (any button ends it): the camera circles the boat once, from
+# far and high to near and low, past the sun and the island, sinks half under the water at the
+# side and stops where the game looks from. The name comes up from below, the picture goes
+# flat and the title's own picture is wiped in over the wires.
 def intro():
-    timer(2).reset()
+    timer(4).reset()
     i_t = 0
-    while i_t < 6.5 and not (button.center or button.left or button.right or button.up or button.down):
-        i_t = timer(2)
-        # ease in and out
-        i_e = min(i_t / 5.5, 1)
+    scene_init()
+    while i_t < 6.7 and not (button.center or button.left or button.right or button.up or button.down):
+        i_t = timer(4)
+        i_e = min(i_t / 5.4, 1)
         i_e = i_e * i_e * (3 - 2 * i_e)
-        i_ang = 25 + 300 * i_e
-        i_r = 300 - 185 * i_e
-        i_h = 110 - 84 * i_e
-        i_ty = 0
-        i_ca = cos(i_ang)
-        i_sa = sin(i_ang)
-        i_d = sqrt(i_r * i_r + i_h * i_h)
-        i_cb = i_r / i_d
-        i_sb = i_h / i_d
-        # the water: a net of 5 x 5 lines
-        i_n = -90
-        i_k = 0
-        repeat 5:
-            project(i_n, 0, -90)
-            i_gx[i_k] = i_px
-            i_gy[i_k] = i_py
-            project(i_n, 0, 90)
-            i_gx[i_k + 1] = i_px
-            i_gy[i_k + 1] = i_py
-            project(-90, 0, i_n)
-            i_gx[i_k + 2] = i_px
-            i_gy[i_k + 2] = i_py
-            project(90, 0, i_n)
-            i_gx[i_k + 3] = i_px
-            i_gy[i_k + 3] = i_py
-            i_n = i_n + 45
-            i_k = i_k + 4
-        # the boat rides the waves (the ends of the lines stay in the water)
-        i_bob = 1.5 * sin(220 * i_t)
-        i_n = 0
-        repeat 23:
-            if i_n == 19 or i_n == 22:
-                project(1.5 * i_x[i_n], 0, 1.5 * i_z[i_n])
-            else:
-                project(1.5 * i_x[i_n], 1.5 * i_y[i_n] + i_bob, 1.5 * i_z[i_n])
-            i_sx[i_n] = i_px
-            i_sy[i_n] = i_py
-            i_n = i_n + 1
-        screen.clear()
-        # the horizon, and the sun when the camera looks its way
-        i_qy = 62 - 150 * i_h / i_r
-        screen.line(0, i_qy, 177, i_qy)
-        i_d = (i_ang + 250) % 360 - 180
-        if abs(i_d) < 55:
-            screen.circle(89 + 150 * tan(i_d), i_qy - 12, 9)
-            screen.circle(89 + 150 * tan(i_d), i_qy - 12, 12 + wag)
-        screen.line(i_gx[0], i_gy[0], i_gx[1], i_gy[1])
-        screen.line(i_gx[2], i_gy[2], i_gx[3], i_gy[3])
-        screen.line(i_gx[4], i_gy[4], i_gx[5], i_gy[5])
-        screen.line(i_gx[6], i_gy[6], i_gx[7], i_gy[7])
-        screen.line(i_gx[8], i_gy[8], i_gx[9], i_gy[9])
-        screen.line(i_gx[10], i_gy[10], i_gx[11], i_gy[11])
-        screen.line(i_gx[12], i_gy[12], i_gx[13], i_gy[13])
-        screen.line(i_gx[14], i_gy[14], i_gx[15], i_gy[15])
-        screen.line(i_gx[16], i_gy[16], i_gx[17], i_gy[17])
-        screen.line(i_gx[18], i_gy[18], i_gx[19], i_gy[19])
-        screen.line(i_sx[0], i_sy[0], i_sx[1], i_sy[1])
-        screen.line(i_sx[1], i_sy[1], i_sx[2], i_sy[2])
-        screen.line(i_sx[2], i_sy[2], i_sx[3], i_sy[3])
-        screen.line(i_sx[3], i_sy[3], i_sx[0], i_sy[0])
-        screen.line(i_sx[4], i_sy[4], i_sx[5], i_sy[5])
-        screen.line(i_sx[5], i_sy[5], i_sx[6], i_sy[6])
-        screen.line(i_sx[6], i_sy[6], i_sx[7], i_sy[7])
-        screen.line(i_sx[7], i_sy[7], i_sx[4], i_sy[4])
-        screen.line(i_sx[0], i_sy[0], i_sx[4], i_sy[4])
-        screen.line(i_sx[1], i_sy[1], i_sx[5], i_sy[5])
-        screen.line(i_sx[2], i_sy[2], i_sx[6], i_sy[6])
-        screen.line(i_sx[3], i_sy[3], i_sx[7], i_sy[7])
-        screen.line(i_sx[1], i_sy[1], i_sx[8], i_sy[8])
-        screen.line(i_sx[2], i_sy[2], i_sx[8], i_sy[8])
-        screen.line(i_sx[5], i_sy[5], i_sx[8], i_sy[8])
-        screen.line(i_sx[6], i_sy[6], i_sx[8], i_sy[8])
-        screen.line(i_sx[13], i_sy[13], i_sx[14], i_sy[14])
-        screen.line(i_sx[14], i_sy[14], i_sx[15], i_sy[15])
-        screen.line(i_sx[15], i_sy[15], i_sx[16], i_sy[16])
-        screen.line(i_sx[16], i_sy[16], i_sx[13], i_sy[13])
-        screen.line(i_sx[9], i_sy[9], i_sx[13], i_sy[13])
-        screen.line(i_sx[10], i_sy[10], i_sx[14], i_sy[14])
-        screen.line(i_sx[11], i_sy[11], i_sx[15], i_sy[15])
-        screen.line(i_sx[12], i_sy[12], i_sx[16], i_sy[16])
-        screen.line(i_sx[17], i_sy[17], i_sx[18], i_sy[18])
-        screen.line(i_sx[18], i_sy[18], i_sx[19], i_sy[19])
-        screen.line(i_sx[20], i_sy[20], i_sx[21], i_sy[21])
-        screen.line(i_sx[21], i_sy[21], i_sx[22], i_sy[22])
-        screen.circle(i_sx[19], i_sy[19], 2 + wag)
-        screen.circle(i_sx[22], i_sy[22], 2 + wag)
-        wag = floor(i_t * 3) % 2
-        # the name comes up from below
+        i_e6 = i_e * i_e * i_e
+        i_e6 = i_e6 * i_e6
+        i_ang = 60 + 300 * i_e
+        i_r = 300 - 150 * i_e
+        i_h = 110 - 60 * i_e - 78 * i_e6
+        i_ty = 0 - 28 * i_e6
+        i_m = min(max((i_t - 4.6) / 1, 0), 1)
+        i_m = i_m * i_m * (3 - 2 * i_m)
+        if i_t < 6.45:
+            scene_calc()
+        if i_t > 5.6:
+            title_pic()
+            wipe(i_t - 5.6)
+        else:
+            screen.clear()
+        if i_t < 6.45:
+            scene_draw()
+        # the name comes up from below to its place on the title
         if i_t > 4.3:
-            i_k = max(128 - 110 * (i_t - 4.3), 88)
-            panel(29, i_k, 120, 37)
-            screen.text("釣魚對決", 41, i_k + 3, font=2)
-            screen.text("- DX -", 65, i_k + 27, font=1)
+            name_panel(max(128 - 100 * (i_t - 4.3), 38))
         wait 0.02
     wait until not (button.center or button.left or button.right or button.up or button.down)
+
+# the sign with the name of the game, its top at y
+def name_panel(y):
+    panel(9, y, 160, 54)
+    screen.text("釣魚對決", 41, y + 3, font=2)
+    screen.text("- DX -", 65, y + 29, font=1)
+
+# the picture of the title: sea, boat, the name with its hints, who plays with what
+def title_pic():
+    draw_world()
+    boat()
+    rig(0)
+    rig(1)
+    name_panel(38)
+    # three hints take turns
+    if floor(anim / 1.2) % 3 == 0:
+        screen.text("按中鍵開始", 59, 78)
+    elif floor(anim / 1.2) % 3 == 1:
+        screen.text("右鍵設定", 65, 78)
+    else:
+        screen.text("左鍵教學", 65, 78)
+    screen.rect(0, 0, 178, 10, fill=True)
+    # who plays with what: motor port + sensor port
+    screen.text("P1:", 0, 1, font=1, invert=True)
+    port_bar(o_m[0], 24)
+    screen.text("+", 32, 1, font=1, invert=True)
+    screen.text(o_t[0] + 1, 40, 1, font=1, invert=True)
+    if o_cpu == 0:
+        screen.text("P2:", 128, 1, font=1, invert=True)
+        port_bar(o_m[1], 152)
+        screen.text("+", 160, 1, font=1, invert=True)
+        screen.text(o_t[1] + 1, 168, 1, font=1, invert=True)
+    else:
+        screen.text("P2:CPU", 128, 1, font=1, invert=True)
+    if best > 0:
+        screen.text("HI", 64, 1, font=1, invert=True)
+        screen.text(best, 88, 1, font=1, invert=True)
 
 # white box with a frame and a shadow
 def panel(x, y, w, h):
@@ -3010,49 +3241,18 @@ forever:
     while not button.center and rp_mode == 0:
         free_step()
         world()
-        draw_world()
-        boat()
-        rig(0)
-        rig(1)
-        panel(9, 38, 160, 54)
-        screen.text("釣魚對決", 41, 41, font=2)
-        screen.text("- DX -", 65, 67, font=1)
-        # three hints take turns
-        if floor(anim / 1.2) % 3 == 0:
-            screen.text("按中鍵開始", 59, 78)
-        elif floor(anim / 1.2) % 3 == 1:
-            screen.text("右鍵設定", 65, 78)
-        else:
-            screen.text("左鍵教學", 65, 78)
+        title_pic()
         if button.right:
             settings()
         if button.left:
             tutorial()
-        screen.rect(0, 0, 178, 10, fill=True)
-        # who plays with what: motor port + sensor port
-        screen.text("P1:", 0, 1, font=1, invert=True)
-        port_bar(o_m[0], 24)
-        screen.text("+", 32, 1, font=1, invert=True)
-        screen.text(o_t[0] + 1, 40, 1, font=1, invert=True)
-        if o_cpu == 0:
-            screen.text("P2:", 128, 1, font=1, invert=True)
-            port_bar(o_m[1], 152)
-            screen.text("+", 160, 1, font=1, invert=True)
-            screen.text(o_t[1] + 1, 168, 1, font=1, invert=True)
-        else:
-            screen.text("P2:CPU", 128, 1, font=1, invert=True)
-        if best > 0:
-            screen.text("HI", 64, 1, font=1, invert=True)
-            screen.text(best, 88, 1, font=1, invert=True)
         wait 0.02
     wait until not button.center
-    # the seed is taken from the clock now; then the film, then the countdown
+    # the seed is taken from the clock now; then the film (dive), then the countdown
     # ------------------------------------------------------------ 5 4 3 2 1
     # From here to the end of the round: ticks of 0.1 s, random numbers from the seed.
     if rp_mode == 0:
         rp_seed = floor(timer(2) * 997) % 512 * 128 + o_len + 4 * o_mus + 8 * o_sfx + 16 * o_shk + 32 * o_cpu
-        if s_on == 1:
-            dive()
     else:
         wait until len(rp_log) > 0
     # the settings of this round: the player's, or in a replay those of the recorded round
@@ -3069,6 +3269,10 @@ forever:
     rnd_x = rp_seed
     reset_players()
     reset_world()
+    # the film ends on the picture the countdown starts with (not in a replay; nothing of the
+    # round has begun: the recording starts after it)
+    if rp_mode == 0 and s_on == 1:
+        dive()
     rp_start()
     cnt = 5
     repeat 5:

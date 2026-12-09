@@ -1168,19 +1168,20 @@ fn ports_are_a_setting() {
     assert!(!g.vm.motor(0).running && !g.vm.motor(2).running && !g.vm.motor(3).running);
 }
 
-/// The opening film: 6.5 s of the boat as a wire model with the camera going around it, then
-/// the title. A button ends it early and does nothing else.
+/// The opening film: 6.7 s of a scene of wire (boat, waves, sea bed, fish, gulls) with the
+/// camera going around it; it ends where the game looks from, and the title's own picture
+/// comes in over the wires. A button ends it early and does nothing else.
 #[test]
 fn opening_film() {
     let mut g = Game::made(Some(SLOW_BRICK), true);
     let mut pictures = std::collections::HashSet::new();
     let mut boxes = vec![];
     let mut t = 0.3;
-    while t < 6.2 {
+    while t < 7.2 {
         g.run(t);
         pictures.insert(g.vm.lcd().as_bytes().to_vec());
-        // the boat on the screen: the box around its corners
-        let (sx, sy) = (g.arr("i_sx"), g.arr("i_sy"));
+        // the boat on the screen (corners 66..86 of the scene): the box around it
+        let (sx, sy) = (g.arr("i_sx")[66..86].to_vec(), g.arr("i_sy")[66..86].to_vec());
         let w = sx.iter().cloned().fold(f32::MIN, f32::max) - sx.iter().cloned().fold(f32::MAX, f32::min);
         assert!(sx.iter().all(|x| *x > -20.0 && *x < 198.0) && sy.iter().all(|y| *y > -20.0 && *y < 128.0), "the boat stays in the picture at {t}: {sx:?} {sy:?}");
         boxes.push(w);
@@ -1189,9 +1190,12 @@ fn opening_film() {
         }
         t += 0.1;
     }
-    assert!(pictures.len() > 25, "the camera moves: {} different pictures in 6 s on the slow brick", pictures.len());
-    assert!(boxes[boxes.len() - 1] > boxes[0] * 1.8, "the camera comes closer: {:?} -> {:?}", boxes[0], boxes[boxes.len() - 1]);
-    assert!(g.shows("釣魚對決", 41, 91, 2), "the name is up at the end\n{}", g.vm.lcd().to_ascii());
+    assert!(pictures.len() > 20, "the camera moves: {} different pictures in 6 s on the slow brick", pictures.len());
+    assert!(boxes[boxes.len() - 1] > boxes[0] * 1.5, "the camera comes closer: {:?} -> {:?}", boxes[0], boxes[boxes.len() - 1]);
+    // the wires end exactly on the game's picture: the boat's rim, the tip of P1's rod
+    let (sx, sy) = (g.arr("i_sx"), g.arr("i_sy"));
+    assert!((sx[66] - 56.0).abs() < 0.6 && (sy[66] - 25.0).abs() < 0.6 && (sx[85] - 44.0).abs() < 0.6 && (sy[85] - 12.0).abs() < 0.6, "the wires meet the picture: {:?} {:?}", (sx[66], sy[66]), (sx[85], sy[85]));
+    assert!(g.shows("釣魚對決", 41, 41, 2), "the name is in its place at the end\n{}", g.vm.lcd().to_ascii());
     g.run(8.0);
     assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("rp_n") == 0.0, "then the title\n{}", g.vm.lcd().to_ascii());
 
@@ -1203,8 +1207,9 @@ fn opening_film() {
     assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("i_t") < 1.6 && g.num("rp_n") == 0.0, "the button ended the film\n{}", g.vm.lcd().to_ascii());
 }
 
-/// The film before a round: CENTER on the title, 4.4 s of the camera diving from above the
-/// boat to the hooks under water, then the countdown from 5, then the round.
+/// The film before a round: CENTER on the title, 5 s of the camera plunging from high above
+/// the boat into the water and coming to rest where the game looks from, the game's picture
+/// wiped in over the wires; then the countdown from 5, then the round.
 #[test]
 fn film_before_the_round() {
     let mut g = Game::made(Some(SLOW_BRICK), true);
@@ -1216,7 +1221,7 @@ fn film_before_the_round() {
     let mut pictures = std::collections::HashSet::new();
     let (mut high, mut low) = (0.0f32, 0.0f32);
     let mut t = 4.4;
-    while t < 8.4 {
+    while t < 9.0 {
         g.run(t);
         pictures.insert(g.vm.lcd().as_bytes().to_vec());
         high = high.max(g.num("i_h"));
@@ -1227,9 +1232,15 @@ fn film_before_the_round() {
         }
         t += 0.1;
     }
+    // flat and at rest: the wires lay on the game's picture (rim of the boat, tip and hook of P2)
+    let met = {
+        let (sx, sy) = (g.arr("i_sx"), g.arr("i_sy"));
+        assert!((sx[66] - 56.0).abs() < 0.6 && (sy[66] - 25.0).abs() < 0.6 && (sx[88] - 134.0).abs() < 0.6 && (sy[88] - 12.0).abs() < 0.6 && (sy[89] - 36.0).abs() < 0.6, "the wires meet the picture: {:?} {:?} {:?}", (sx[66], sy[66]), (sx[88], sy[88]), sy[89]);
+        g.num("i_m") == 1.0
+    };
     assert!(pictures.len() > 15, "the camera moves: {} different pictures in 4 s on the slow brick", pictures.len());
-    assert!(high > 60.0 && low < -55.0, "the camera goes from above the water to below it: {high} .. {low}");
-    assert!(g.shows("預備！", 56, 95, 2), "ready\n{}", g.vm.lcd().to_ascii());
+    assert!(high > 200.0 && low < -20.0 && met, "the camera goes from high above the water to below it: {high} .. {low}, met {met}");
+    assert!(g.shows("預備！", 56, 55, 2), "ready\n{}", g.vm.lcd().to_ascii());
     assert!(g.vm.sound_log().iter().any(|s| s.frequency == 262), "the dive has its sound");
     // then the countdown from 5, one number a second, and the round
     let mut seen = vec![];
@@ -1243,7 +1254,7 @@ fn film_before_the_round() {
     }), "the round starts");
     assert_eq!(seen, [5.0, 4.0, 3.0, 2.0, 1.0, 0.0]);
     let took = g.vm.time() - start;
-    assert!(took > 5.0 && took < 6.5, "film end to round: {took} s");
+    assert!(took > 4.9 && took < 6.5, "film end to round: {took} s");
 }
 
 /// For a video of everything in one go (game/video.py --whole): opening film, title, the film
