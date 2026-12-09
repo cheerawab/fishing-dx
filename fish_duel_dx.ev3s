@@ -134,7 +134,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 63081
+var rp_prog = 31642
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -209,6 +209,12 @@ var mu_t = 0
 var o_len = 0
 var o_mus = 0
 var o_sfx = 0
+# how loud the tune and the jingles are: 0 = soft, 1 = middle, 2 = loud (o_mus / o_sfx = 1: off),
+# and the volumes that come from it
+var o_mv = 1
+var o_sv = 1
+var mu_v = 25
+var sf_v = 70
 var o_shk = 0
 var o_cpu = 0
 # where the reels and the touch sensors are plugged in, for P1 and P2:
@@ -1569,16 +1575,10 @@ def set_row(i):
             screen.text("電腦 難", 108, o_y)
     elif i == 2:
         screen.text("配樂", 8, o_y)
-        if o_mus == 0:
-            screen.text("開", 128, o_y)
-        else:
-            screen.text("關", 128, o_y)
+        vol_name(o_mus, o_mv)
     elif i == 3:
         screen.text("音效", 8, o_y)
-        if o_sfx == 0:
-            screen.text("開", 128, o_y)
-        else:
-            screen.text("關", 128, o_y)
+        vol_name(o_sfx, o_sv)
     elif i == 4:
         screen.text("鯊魚水母", 8, o_y)
         if o_shk == 0:
@@ -1597,6 +1597,25 @@ def set_row(i):
     else:
         screen.text("P2 感測器", 8, o_y)
         screen.text(o_t[1] + 1, 130, o_y + 2, font=1)
+
+# how loud, in the row at o_y: off, or level 0..2
+def vol_name(off, level):
+    if off == 1:
+        screen.text("關", 128, o_y)
+    elif level == 0:
+        screen.text("小", 128, o_y)
+    elif level == 1:
+        screen.text("中", 128, o_y)
+    else:
+        screen.text("大", 128, o_y)
+
+# the next of off, soft, middle, loud (step 1) or the one before (step 3): zc = 0 for off,
+# else level + 1
+def next_vol(off, level, step):
+    zc = 0
+    if off == 0:
+        zc = level + 1
+    zc = (zc + step) % 4
 
 # the letter of motor port n in the row at o_y
 def port_name(n):
@@ -1655,9 +1674,22 @@ def settings():
             if o_y == 3:
                 o_cpu = (o_cpu + 2) % 3
         elif o_row == 2:
-            o_mus = 1 - o_mus
+            next_vol(o_mus, o_mv, o_y)
+            o_mus = 1
+            if zc > 0:
+                o_mus = 0
+                o_mv = zc - 1
+            mu_v = 12 + 13 * o_mv + 12 * o_mv * (o_mv - 1)
+            # how loud that is
+            if o_mus == 0:
+                sound.tone(784, 0.15, volume=mu_v)
         elif o_row == 3:
-            o_sfx = 1 - o_sfx
+            next_vol(o_sfx, o_sv, o_y)
+            o_sfx = 1
+            if zc > 0:
+                o_sfx = 0
+                o_sv = zc - 1
+            sf_v = 40 + 30 * o_sv
         elif o_row == 4:
             o_shk = 1 - o_shk
         elif o_row == 5:
@@ -2406,38 +2438,38 @@ thread:
             mu_t = 0.3 - 0.08 * mult
             timer(5).reset()
             if mu_f > 0:
-                sound.tone(mu_f, mu_t * 0.8, volume=25, wait=False)
+                sound.tone(mu_f, mu_t * 0.8, volume=mu_v, wait=False)
             wait until sfx > 0 or timer(5) >= mu_t
         cur = sfx
         sfx = 0
         if o_sfx == 1:
             cur = 0
         if cur == 1:
-            sound.tone(523, 0.12, volume=70)
-            sound.tone(659, 0.12, volume=70)
-            sound.tone(784, 0.12, volume=70)
-            sound.tone(1047, 0.2, volume=70)
-            sound.tone(784, 0.1, volume=70)
-            sound.tone(1047, 0.35, volume=70)
+            sound.tone(523, 0.12, volume=sf_v)
+            sound.tone(659, 0.12, volume=sf_v)
+            sound.tone(784, 0.12, volume=sf_v)
+            sound.tone(1047, 0.2, volume=sf_v)
+            sound.tone(784, 0.1, volume=sf_v)
+            sound.tone(1047, 0.35, volume=sf_v)
         elif cur == 2:
-            sound.tone(1568, 0.04, volume=70)
-            sound.tone(2093, 0.05, volume=70)
+            sound.tone(1568, 0.04, volume=sf_v)
+            sound.tone(2093, 0.05, volume=sf_v)
         elif cur == 3:
-            sound.tone(196, 0.05, volume=60)
+            sound.tone(196, 0.05, volume=sf_v)
         elif cur == 4:
-            sound.tone(1047, 0.07, volume=70)
-            sound.tone(1319, 0.07, volume=70)
-            sound.tone(1568, 0.12, volume=70)
+            sound.tone(1047, 0.07, volume=sf_v)
+            sound.tone(1319, 0.07, volume=sf_v)
+            sound.tone(1568, 0.12, volume=sf_v)
         elif cur == 5:
-            sound.tone(784, 0.08, volume=70)
-            sound.tone(1047, 0.08, volume=70)
-            sound.tone(1319, 0.08, volume=70)
-            sound.tone(1568, 0.08, volume=70)
-            sound.tone(2093, 0.25, volume=70)
+            sound.tone(784, 0.08, volume=sf_v)
+            sound.tone(1047, 0.08, volume=sf_v)
+            sound.tone(1319, 0.08, volume=sf_v)
+            sound.tone(1568, 0.08, volume=sf_v)
+            sound.tone(2093, 0.25, volume=sf_v)
         elif cur == 6:
-            sound.tone(392, 0.1, volume=70)
-            sound.tone(330, 0.1, volume=70)
-            sound.tone(262, 0.2, volume=70)
+            sound.tone(392, 0.1, volume=sf_v)
+            sound.tone(330, 0.1, volume=sf_v)
+            sound.tone(262, 0.2, volume=sf_v)
         elif cur == 7:
             sound.tone(165, 0.22)
             sound.tone(175, 0.22)
@@ -2448,27 +2480,27 @@ thread:
             sound.tone(147, 0.06)
             sound.tone(110, 0.15)
         elif cur == 9:
-            sound.tone(784, 0.07, volume=70)
-            sound.tone(988, 0.07, volume=70)
-            sound.tone(1175, 0.07, volume=70)
-            sound.tone(1568, 0.07, volume=70)
-            sound.tone(1175, 0.07, volume=70)
-            sound.tone(1568, 0.2, volume=70)
+            sound.tone(784, 0.07, volume=sf_v)
+            sound.tone(988, 0.07, volume=sf_v)
+            sound.tone(1175, 0.07, volume=sf_v)
+            sound.tone(1568, 0.07, volume=sf_v)
+            sound.tone(1175, 0.07, volume=sf_v)
+            sound.tone(1568, 0.2, volume=sf_v)
         elif cur == 10:
-            sound.tone(660, 0.12, volume=70)
+            sound.tone(660, 0.12, volume=sf_v)
         elif cur == 11:
-            sound.tone(1320, 0.35, volume=70)
+            sound.tone(1320, 0.35, volume=sf_v)
         elif cur == 12:
-            sound.tone(1047, 0.15, volume=70)
-            sound.tone(784, 0.15, volume=70)
-            sound.tone(523, 0.4, volume=70)
+            sound.tone(1047, 0.15, volume=sf_v)
+            sound.tone(784, 0.15, volume=sf_v)
+            sound.tone(523, 0.4, volume=sf_v)
         elif cur == 13:
-            sound.tone(523, 0.12, volume=70)
-            sound.tone(659, 0.12, volume=70)
-            sound.tone(784, 0.12, volume=70)
-            sound.tone(1047, 0.3, volume=70)
-            sound.tone(784, 0.12, volume=70)
-            sound.tone(1047, 0.5, volume=70)
+            sound.tone(523, 0.12, volume=sf_v)
+            sound.tone(659, 0.12, volume=sf_v)
+            sound.tone(784, 0.12, volume=sf_v)
+            sound.tone(1047, 0.3, volume=sf_v)
+            sound.tone(784, 0.12, volume=sf_v)
+            sound.tone(1047, 0.5, volume=sf_v)
 
 # fish are already swimming when the title appears
 n1 = 0

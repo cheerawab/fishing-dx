@@ -4,6 +4,12 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## Volumes in the settings
+- Rows 2 and 3 are off / soft / middle / loud: `o_mus`, `o_sfx` stay the on-off bits that travel
+  in the seed; the level is `o_mv`, `o_sv` (0-2) -> `mu_v` 12 / 25 / 50 and `sf_v` 40 / 70 / 100,
+  used as `volume=` of every tone. The levels are not in the seed: the replay page plays the
+  middle volumes (`webpage.py` reads `volume=sf_v` as 70).
+
 ## Items and bait (sensor held down)
 - The owner wants few presses on the brick in a round: items were on LEFT / RIGHT for one
   commit, now the sensor held for 6 ticks uses the item, and only without an item it is bait

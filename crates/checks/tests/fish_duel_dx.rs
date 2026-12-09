@@ -610,23 +610,33 @@ fn settings_change_the_round() {
     g.press(BrickButton::Right, 2.0);
     g.run(2.6);
     assert!(g.shows("回合時間", 8, 21, 1) && g.shows("鯊魚水母", 8, 89, 1) && g.shows("60 秒", 116, 21, 1), "settings screen\n{}", g.vm.lcd().to_ascii());
-    // round time: LEFT = 30 s; tune off; shark off (jingles stay on)
+    // round time: LEFT = 30 s; tune: middle -> soft -> off; jingles: middle -> loud; shark off
     g.press(BrickButton::Left, 3.0);
     g.press(BrickButton::Down, 3.4);
     g.press(BrickButton::Down, 3.8);
-    g.press(BrickButton::Right, 4.2);
-    g.press(BrickButton::Down, 4.6);
-    g.press(BrickButton::Down, 5.0);
-    g.press(BrickButton::Left, 5.5);
-    g.run(6.0);
+    assert!(g.shows("中", 128, 55, 1), "the tune is in the middle to begin with\n{}", g.vm.lcd().to_ascii());
+    g.press(BrickButton::Left, 4.2);
+    g.run(4.9);
+    assert_eq!((g.num("o_mus"), g.num("o_mv"), g.num("mu_v")), (0.0, 0.0, 12.0));
+    assert!(g.shows("小", 128, 55, 1));
+    assert!(g.vm.sound_log().iter().any(|t| (t.frequency, t.volume) == (784, 12)), "a note at the new volume");
+    g.press(BrickButton::Left, 5.0);
+    g.press(BrickButton::Down, 5.4);
+    g.press(BrickButton::Right, 5.8);
+    g.run(6.2);
+    assert!(g.shows("關", 128, 55, 1) && g.shows("大", 128, 72, 1), "{}", g.vm.lcd().to_ascii());
+    assert_eq!((g.num("o_sv"), g.num("sf_v")), (2.0, 100.0));
+    g.press(BrickButton::Down, 6.4);
+    g.press(BrickButton::Left, 6.8);
+    g.run(7.3);
     assert_eq!((g.num("o_len"), g.num("o_cpu"), g.num("o_mus"), g.num("o_sfx"), g.num("o_shk"), g.num("o_row")), (2.0, 0.0, 1.0, 0.0, 1.0, 4.0));
     assert!(g.shows("無", 128, 89, 1) && g.shows("2 人", 118, 38, 1), "shark and jellyfish: none\n{}", g.vm.lcd().to_ascii());
     // CENTER goes back to the title and does not start the round
-    g.press_center(6.5);
-    g.run(8.0);
+    g.press_center(7.5);
+    g.run(9.0);
     assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("rp_n") == 0.0, "title again\n{}", g.vm.lcd().to_ascii());
-    g.press_center(8.5);
-    g.run(11.5);
+    g.press_center(9.5);
+    g.run(12.5);
     assert_eq!((g.num("round_s"), g.num("rp_seed") as u32 % 128), (30.0, 2 + 4 + 16));
     let mut bots = [
         Bot { p: 0, depth: 0.0, speed: 38.0, sloppy: 0.02, press_until: 0.0, drop_kind: None, dropping: false, bait: true, items: true },
@@ -647,8 +657,9 @@ fn settings_change_the_round() {
     let at_end = g.state();
     let sc = g.arr("p_sc");
     assert!(sc[0] + sc[1] > 0.0, "fish were landed: {sc:?}");
-    // jingles were played, the tune (volume 25) was not
-    assert!(g.vm.sound_log().iter().any(|s| s.volume == 70) && g.vm.sound_log().iter().all(|s| s.volume != 25));
+    // jingles were played (loud: 100), the tune (25, or 12 when soft) was not after the settings
+    let in_round: Vec<u8> = g.vm.sound_log().iter().filter(|s| s.time > 12.5).map(|s| s.volume).collect();
+    assert!(in_round.contains(&100) && in_round.iter().all(|v| *v == 100), "volumes in the round: {in_round:?}");
     // the small QR code says how long the round was: format 5 = 30 s
     let at = g.vm.time();
     g.run(at + 3.0);
