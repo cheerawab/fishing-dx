@@ -101,7 +101,7 @@ export function makeGame(screen, env) {
     tk_skip: 0,
     rnd_x: 1,
     rp_mode: 0,
-    rp_prog: 59214,
+    rp_prog: 25106,
     rp_seed: 0,
     rp_n: 0,
     rp_check: [0, 0, 0],

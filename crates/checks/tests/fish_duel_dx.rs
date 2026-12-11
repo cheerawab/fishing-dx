@@ -552,7 +552,7 @@ fn bots_play_a_round() {
     eprintln!("full replay: {} numbers = {} bytes on {pages} pages (numbers per channel: {:?})", rec.words, rec.words * 10 / 8, rec.lens);
     assert_eq!(rec.kinds, [0, 0, 1, 1], "two reels and two switches");
     assert_eq!(pages, rec.words.div_ceil(165));
-    assert_eq!((rec.format, rec.program, rec.seed, rec.ticks, rec.check), (3, g.num("rp_prog") as u32, g.num("rp_seed") as u32, 600, g.check()));
+    assert_eq!((rec.format, rec.program, rec.seed, rec.ticks, rec.check), (4, g.num("rp_prog") as u32, g.num("rp_seed") as u32, 600, g.check()));
     assert!(rec.check > 1 << 24, "all three parts are in use: {}", rec.check);
     assert_eq!(rec.moves.len(), moves.len());
     let diff: Vec<(usize, usize, f32, f32)> = rec.moves.iter().zip(&moves).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (a, b))| (i / 4, i % 4, *a, *b)).take(12).collect();
@@ -1168,6 +1168,63 @@ fn more_in_the_water() {
     assert!((lo, hi) == (-14.0, 24.0) || (lo, hi) == (-24.0, 34.0), "the shake of a bite: {lo} {hi}");
     let (lo, hi) = shake(&mut g, false);
     assert!(lo == 0.0 && (hi == 10.0 || hi == 22.0), "switched off: only the fish pulls (10, 22 while it thrashes): {lo} {hi}");
+}
+
+/// The wildest round the recorder can be given: 90 s in which both reels are thrown from full
+/// speed one way to full speed the other and both sensors change at every tick. A reel's stream
+/// is then longer than 1023 numbers (more than recording format 3 could say); the recording
+/// still holds every move, on fewer than the 32 pages a page header can count.
+#[test]
+fn the_wildest_round_is_recorded() {
+    let mut g = Game::new();
+    g.run(1.5);
+    g.set_num("o_len", 1.0);
+    g.press_center(2.0);
+    assert!(g.run_while(8.0, |g| g.num("rp_n") >= 1.0), "round started");
+    assert_eq!(g.num("round_s"), 90.0);
+    // steps of 3 degrees per tick; this turn of seven ticks was the costliest found for the code
+    let wild = [60.0, -60.0, 0.0, 60.0, 0.0, -60.0, 0.0];
+    let mut seen = 0;
+    while g.num("rp_n") < 900.0 {
+        let t = g.vm.time() + 0.004;
+        g.run(t);
+        assert!(t < 120.0, "the round ends");
+        let n = g.num("rp_n") as usize;
+        if n != seen {
+            seen = n;
+            for p in 0..2 {
+                let deg = g.vm.motor(MOTOR[p]).degrees;
+                g.vm.set_motor_position(MOTOR[p], deg + 3.0 * wild[(n + 3 * p) % 7]);
+                g.vm.hold_motor(MOTOR[p], true);
+                g.vm.set_touch(TOUCH[p], (n + p).is_multiple_of(2));
+            }
+        }
+    }
+    for port in TOUCH {
+        g.vm.set_touch(port, false);
+    }
+    let moves = g.moves.clone();
+    assert_eq!(moves.len(), 900 * 4);
+    let wild_ticks = moves.chunks(4).filter(|m| m[0].abs() == 60.0).count();
+    let flips = moves.chunks(4).zip(moves.chunks(4).skip(1)).filter(|(a, b)| a[2] != b[2]).count();
+    assert!(wild_ticks > 450 && flips > 850, "the moves were as wild as meant: {wild_ticks} full steps, {flips} changes of the sensor");
+    // UP on the result screen packs the recording
+    assert!(g.run_while(20.0, |g| g.shows("最高 ", 24, 91, 1)), "result screen\n{}", g.vm.lcd().to_ascii());
+    let at = g.vm.time();
+    g.vm.set_button(BrickButton::Up, true);
+    g.run(at + 0.6);
+    g.vm.set_button(BrickButton::Up, false);
+    assert!(g.run_while(240.0, |g| g.num("rp_show") == 1.0), "first page\n{}", g.vm.lcd().to_ascii());
+    let used = g.arr("rp_len")[4] as usize;
+    let words: Vec<u32> = g.arr("rp_w")[..used].iter().map(|w| *w as u32).collect();
+    let rec = decode_replay(&words);
+    let pages = g.num("rp_pages") as usize;
+    eprintln!("wildest round: {used} numbers on {pages} pages, per channel {:?}", rec.lens);
+    assert!(rec.lens[0] > 1023 && rec.lens[1] > 1023, "a reel's stream is longer than 10 bits can say: {:?}", rec.lens);
+    assert_eq!((rec.format, rec.ticks, rec.words, rec.check), (4, 900, used, g.check()));
+    assert!(rec.moves == moves, "every move is in the recording");
+    assert!(pages == used.div_ceil(165) && pages <= 32, "{pages} pages");
+    assert!(read_qr(g.vm.lcd(), 10).is_ok(), "the first page can be read\n{}", g.vm.lcd().to_ascii());
 }
 
 /// One player against the brick (settings, 電腦 難): the brick catches fish as P2 without motor C,

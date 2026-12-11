@@ -181,7 +181,7 @@ export function decodeRecording(words) {
   try {
     const h = new Bits(words);
     const format = h.bits(4);
-    if (format !== 3) return { error: 'format' };
+    if (format !== 4) return { error: 'format' };
     const program = h.bits(16);
     const seed = h.bits(16);
     const ticks = h.bits(12);
@@ -192,7 +192,7 @@ export function decodeRecording(words) {
     const lens = [];
     for (let c = 0; c < channels; c++) {
       kinds.push(h.bits(2));
-      lens.push(h.bits(10));
+      lens.push(h.bits(12));
     }
     let start = Math.ceil(h.pos / 10);
     if (start + lens.reduce((x, y) => x + y, 0) > words.length || ticks === 0 || channels === 0 || kinds.some((k) => k > 1)) return { error: 'length' };

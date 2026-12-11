@@ -81,7 +81,7 @@ fn other_inputs_are_recorded_and_replayed() {
     let words: Vec<u32> = arr(&vm, "rp_w").iter().map(|w| *w as u32).collect();
     let used = arr(&vm, "rp_len")[5] as usize;
     let rec = decode_replay(&words[..used]);
-    assert_eq!((rec.format, rec.ticks, rec.words), (3, 120, used));
+    assert_eq!((rec.format, rec.ticks, rec.words), (4, 120, used));
     assert_eq!(rec.kinds, [0, 0, 1, 1, 0]);
     let check = arr(&vm, "rp_check").iter().rev().fold(0u64, |sum, p| sum * 4096 + *p as u64);
     assert_eq!((rec.seed, rec.check), (num(&vm, "rp_seed") as u32, check));

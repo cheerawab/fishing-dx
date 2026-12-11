@@ -54,7 +54,7 @@ pub fn decode_replay(words: &[u32]) -> Recording {
     let (mut kinds, mut lens) = (vec![], vec![]);
     for _ in 0..channels {
         kinds.push(h.bits(2));
-        lens.push(h.bits(10) as usize);
+        lens.push(h.bits(12) as usize);
     }
     let mut start = h.pos.div_ceil(10);
     let mut cols: Vec<Vec<i32>> = vec![];

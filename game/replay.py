@@ -44,8 +44,8 @@ HEAD = 88
 
 def header_bits(n):
     """format 4, program 16, seed 16, ticks 12, check 3 x 12, channels 4, then per channel
-    kind 2 + stream length 10; padded to whole numbers of 10 bits."""
-    bits = HEAD + 12 * n
+    kind 2 + stream length 12; padded to whole numbers of 10 bits."""
+    bits = HEAD + 14 * n
     return bits + (-bits) % 10
 
 
@@ -223,7 +223,7 @@ def rest_blocks(channels, poll=None):
         f"    rp_acc[{n}] = 0",
         f"    rp_nb[{n}] = 0",
         f"    rp_len[{n}] = 0",
-        f"    rp_bits({n}, 3, 4)",
+        f"    rp_bits({n}, 4, 4)",
         f"    rp_bits({n}, floor(rp_prog / 256), 8)",
         f"    rp_bits({n}, rp_prog % 256, 8)",
         f"    rp_bits({n}, floor(rp_seed / 256), 8)",
@@ -235,8 +235,8 @@ def rest_blocks(channels, poll=None):
         f"    rp_bits({n}, {n}, 4)",
     ]
     for c in range(n):
-        o += [f"    rp_bits({n}, rp_kind[{c}], 2)", f"    rp_bits({n}, rp_len[{c}], 10)"]
-    pad = header_bits(n) - HEAD - 12 * n
+        o += [f"    rp_bits({n}, rp_kind[{c}], 2)", f"    rp_bits({n}, rp_len[{c}], 12)"]
+    pad = header_bits(n) - HEAD - 14 * n
     if pad:
         o += [f"    rp_bits({n}, 0, {pad})"]
     for c in range(n):

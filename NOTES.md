@@ -4,6 +4,15 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## Recording format 4: a channel's stream length has 12 bits
+- Owner asked how many pages a 90 s round can take at the very most. The code moved to Python
+  and searched: about 10,800 bits per reel (full speed one way, the other, rest, in a turn of
+  seven ticks), 2,700 per switch that changes every tick: 2,701 numbers = 17 pages. Provable
+  bound: 20 bits a tick, 26 pages. Both under the 32 a page header counts.
+- That search showed the real limit: the header's stream length was 10 bits (1023 numbers), the
+  wild reel needs 1080. Now 12 bits, format 4 (the page refuses 3). Test
+  `the_wildest_round_is_recorded` plays that round in the game. No hand can do it.
+
 ## More in the water: eel, king fish, crowd, storm, shaking reels, records
 - Owner: "add everything you think can be added, size does not matter". Six things, all from
   `rnd()` and ticks (replays stay exact), none with a new event kind (13 kinds x 49 steps x 2 is

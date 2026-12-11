@@ -161,7 +161,7 @@ var rnd_x = 1
 # 0 = the players play and are recorded, 1 = the moves come from rp_log
 var rp_mode = 0
 # number of this program (build.py sets it), seed of the round, ticks recorded
-var rp_prog = 59214
+var rp_prog = 25106
 var rp_seed = 0
 var rp_n = 0
 # check number of the round, 36 bits in three parts: every move of every tick, the seed and
@@ -3054,9 +3054,10 @@ def draw_qr():
 #                    the step against the last tick, zigzag, as a Rice code whose size follows
 #                    the recent changes; 12 ones + 8 bits for the rare big ones.
 #   switch           number of ticks until the next change (Exp-Golomb code of order 2)
-# rp_pack() puts a header and the streams into rp_w. Header: format 3 (4 bits), program number
+# rp_pack() puts a header and the streams into rp_w. Header: format 4 (4 bits), program number
 # (16), seed (16), ticks (12), check number (3 x 12), number of channels (4), then per channel its
-# kind (2 bits: 0 steps, 1 switch) and the length of its stream (10); padded to whole numbers.
+# kind (2 bits: 0 steps, 1 switch) and the length of its stream (12: the wildest 90 s of a reel
+# are about 1080 numbers, 1800 is the most the code can give); padded to whole numbers.
 # A big QR code (version 10, game/qr10.py) carries 167 numbers: seed / 64 (whole part),
 # page * 32 + pages - 1, and 165 numbers of rp_w.
 # own random numbers (the same on the brick and in the replay): r = lo..hi
@@ -3281,7 +3282,7 @@ def rp_pack():
     rp_acc[4] = 0
     rp_nb[4] = 0
     rp_len[4] = 0
-    rp_bits(4, 3, 4)
+    rp_bits(4, 4, 4)
     rp_bits(4, floor(rp_prog / 256), 8)
     rp_bits(4, rp_prog % 256, 8)
     rp_bits(4, floor(rp_seed / 256), 8)
@@ -3292,14 +3293,14 @@ def rp_pack():
     rp_bits(4, rp_check[2], 12)
     rp_bits(4, 4, 4)
     rp_bits(4, rp_kind[0], 2)
-    rp_bits(4, rp_len[0], 10)
+    rp_bits(4, rp_len[0], 12)
     rp_bits(4, rp_kind[1], 2)
-    rp_bits(4, rp_len[1], 10)
+    rp_bits(4, rp_len[1], 12)
     rp_bits(4, rp_kind[2], 2)
-    rp_bits(4, rp_len[2], 10)
+    rp_bits(4, rp_len[2], 12)
     rp_bits(4, rp_kind[3], 2)
-    rp_bits(4, rp_len[3], 10)
-    rp_bits(4, 0, 4)
+    rp_bits(4, rp_len[3], 12)
+    rp_bits(4, 0, 6)
     zc = 0
     zn = rp_len[0]
     repeat zn:
