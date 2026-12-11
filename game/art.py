@@ -14,6 +14,7 @@ right) or `def name(x, y, d, w)` when the art has a tail. Their rows are calls o
 helper blocks (HELPERS), which keeps the program short in the block view. Static art becomes
 a `def name()` with absolute coordinates (one bytecode instruction per row on the brick).
 """
+import math
 
 
 def _rows(art):
@@ -188,6 +189,56 @@ TTTT..##ooooo###.
 TTT....#######...
 TT.......###.....
 """
+
+# The king fish: the golden fish with a crown. It comes once a round.
+KING = """
+......#.#.#......
+......#####......
+TT.......###.....
+TTT....#######...
+TTTT..##ooooo###.
+.TTTT#oooooooeo##
+..TTT#oooooooooo#
+.TTTT#ooooooooo##
+TTTT..##ooooo###.
+TTT....#######...
+TT.......###.....
+"""
+
+
+def eel_art(length=88):
+    """The eel: a long wavy body, as long as the way from one hook to the other (so both players
+    reach it when it is in the middle). Head to the right with an eye, a fin at the tail end."""
+    rows = [["."] * length for _ in range(11)]
+    for c in range(length):
+        mid = 5 + round(1.4 * math.sin(c / length * 3 * 2 * math.pi))
+        half = 2
+        if c < 12:
+            # the tail: thin, then a fin
+            half = 1 if c >= 5 else 3 - c // 2
+            mid = 5
+        if c >= length - 15:
+            half = 3
+            mid = 5
+        if c >= length - 3:
+            half = length - c
+        for r in range(mid - half, mid + half + 1):
+            rows[r][c] = "T" if c < 12 else "#"
+    # the eye, the mouth, and light marks along the back
+    rows[3][length - 7] = "o"
+    rows[3][length - 8] = "o"
+    rows[4][length - 7] = "o"
+    rows[4][length - 8] = "e"
+    for c in (length - 3, length - 4, length - 5):
+        rows[7][c] = "o"
+    for c in range(16, length - 18, 5):
+        mid = 5 + round(1.4 * math.sin(c / length * 3 * 2 * math.pi))
+        rows[mid - 1][c] = "o"
+        rows[mid - 1][c + 1] = "o"
+    return "\n".join("".join(r) for r in rows)
+
+
+EEL = eel_art()
 
 # Things that are not fish. They do not turn (drawn with d = 1).
 JUNK = """

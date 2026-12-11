@@ -40,6 +40,8 @@ def art_blocks():
     out += art.sprite("fish_m", art.MEDIUM, 9, 5)
     out += art.sprite("fish_l", art.BIG, 15, 7)
     out += art.sprite("fish_g", art.GOLD, 8, 4)
+    out += art.sprite("fish_k", art.KING, 8, 6)
+    out += art.sprite("eel", art.EEL, 44, 5)
     out += art.sprite("junk", art.JUNK, 7, 5)
     out += art.sprite("chest", art.CHEST, 7, 4)
     out += art.sprite("jelly", art.JELLY, 6, 5)

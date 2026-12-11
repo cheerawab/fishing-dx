@@ -206,7 +206,7 @@ def jingles(src):
         m = re.search(r"sound\.tone\((\d+), ([\d.]+)(?:, volume=(\d+|sf_v))?\)", ln.replace("volume=sf_v", "volume=70"))
         if m:
             out[cur].append([int(m.group(1)), float(m.group(2)), int(m.group(3) or 100)])
-    assert len(out) == 15 and all(out.values()), out
+    assert len(out) == 18 and all(out.values()), out
     return out
 
 

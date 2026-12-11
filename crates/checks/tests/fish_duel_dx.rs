@@ -158,6 +158,23 @@ impl Game {
         }
     }
 
+    /// An empty sea where nothing comes by itself: no fish, shark, jellyfish, crowd, king fish
+    /// or storm, and reels that do not shake (the tests put things there one at a time).
+    fn calm(&mut self) {
+        self.set_arr("f_st", &[-1.0; 6]);
+        self.set_arr("f_w", &[99.0; 6]);
+        for (name, v) in [("sh_t", 99.0), ("j_t", 99.0), ("fz_t", 999.0), ("fz_on", 0.0), ("kg_t", 999.0), ("kg_go", 0.0), ("wx", 0.0), ("o_rm", 1.0)] {
+            self.set_num(name, v);
+        }
+    }
+
+    /// The picture of this moment as `<name>.png` (when FISH_DX_FRAMES names a folder).
+    fn snap(&self, name: &str) {
+        if let Some(dir) = &self.frames {
+            std::fs::write(dir.join(format!("{name}.png")), self.vm.lcd().to_png(4)).unwrap();
+        }
+    }
+
     fn set_arr(&mut self, name: &str, v: &[f32]) {
         let h = self.vm.global_i16(self.c.global(name).unwrap_or_else(|| panic!("no global {name}")).offset);
         assert!(self.vm.set_array_f32(h, v), "{name} is not a number array");
@@ -166,7 +183,7 @@ impl Game {
     /// What decides how the round goes on: scores, fish, shark, random numbers.
     fn state(&self) -> Vec<Vec<f32>> {
         let mut out: Vec<Vec<f32>> = ["p_sc", "p_n", "p_d", "p_f", "f_st", "f_k", "f_x", "f_y", "f_v", "b_x", "b_y", "ev", "rp_check"].iter().map(|n| self.arr(n)).collect();
-        out.push(["rnd_x", "anim", "sh_st", "sh_x", "sh_y", "sh_t", "ev_n", "mult", "rp_n"].iter().map(|n| self.num(n)).collect());
+        out.push(["rnd_x", "anim", "sh_st", "sh_x", "sh_y", "sh_t", "ev_n", "mult", "rp_n", "fz_t", "fz_on", "kg_t", "kg_go", "wx", "wx_t"].iter().map(|n| self.num(n)).collect());
         out
     }
 
@@ -274,27 +291,30 @@ impl Bot {
             }
             // the fish that reaches the hook first
             let mut best: Option<(f32, usize)> = None;
-            for i in 0..4 {
+            // where a thing can be struck: at the hook, the eel in the middle between the hooks
+            let at = |i: usize| if kind[i] == 6.0 { 89.0 } else { hx };
+            for i in 0..6 {
                 if st[i] != 0.0 {
                     continue;
                 }
-                let eta = (hx - fx[i]) / fv[i];
+                let eta = (at(i) - fx[i]) / fv[i];
                 if eta > -0.1 && best.is_none_or(|(b, _)| eta < b) {
                     best = Some((eta, i));
                 }
             }
             if let Some((_, i)) = best {
                 target = (fy[i] as f64 - 40.0).clamp(4.0, 80.0);
-                let dx = (fx[i] - hx).abs() as f64;
+                let dx = (fx[i] - at(i)).abs() as f64;
                 let lead = self.sloppy * fv[i].abs() as f64;
-                if dx + lead <= hw[kind[i] as usize] as f64 && (self.depth - target).abs() < 5.0 && now > self.press_until + 0.3 {
+                let reach = if kind[i] == 6.0 { 12.0 } else { hw[kind[i] as usize] as f64 };
+                if dx + lead <= reach && (self.depth - target).abs() < 5.0 && now > self.press_until + 0.3 {
                     self.press_until = now + 0.08;
                 }
             }
         }
         // the item: the net when a fish is close to the hook, what a chest gave at once
         let item = g.arr("p_it")[p];
-        let near = (0..4).any(|i| st[i] == 0.0 && kind[i] <= 3.0 && (fx[i] - hx).abs() < 24.0 && (fy[i] - 40.0 - self.depth as f32).abs() < 16.0);
+        let near = (0..6).any(|i| st[i] == 0.0 && kind[i] <= 3.0 && (fx[i] - hx).abs() < 24.0 && (fy[i] - 40.0 - self.depth as f32).abs() < 16.0);
         if self.items && hooked < 0.0 && (item >= 2.0 || item == 1.0 && near) && now > self.press_until + 0.3 {
             // the sensor held down uses the item
             self.press_until = now + 0.8;
@@ -498,7 +518,7 @@ fn bots_play_a_round() {
     let (t0, i0) = (g.vm.time(), g.vm.instructions());
     let mut page = 0;
     loop {
-        assert!(g.run_while(60.0, |g| g.num("rp_page") as usize == page && g.num("rp_show") == 1.0), "page {page}\n{}", g.vm.lcd().to_ascii());
+        assert!(g.run_while(60.0, |g| g.num("rp_page") as usize == page && g.num("rp_show") == 1.0), "page {page}: program {:?}, choice {} rp_page {} rp_show {} at {:.1} s; anim {} v_on {} wx {} fz {} f_st {:?} f_k {:?} f_x {:?} f_w {:?} rp_pages {} qn {}\n{}", g.vm.state(), g.num("choice"), g.num("rp_page"), g.num("rp_show"), g.vm.time(), g.num("anim"), g.num("v_on"), g.num("wx"), g.num("fz_on"), g.arr("f_st"), g.arr("f_k"), g.arr("f_x"), g.arr("f_w"), g.num("rp_pages"), g.num("qn"), g.vm.lcd().to_ascii());
         let at = g.vm.time();
         g.run(at + 0.3);
         assert!(g.shows("下鍵返回", 128, 110, 1));
@@ -734,12 +754,7 @@ fn things_in_the_water() {
     g.press_center(2.0);
     assert!(g.run_while(6.0, |g| g.num("rp_n") > 3.0), "round started");
     // an empty sea: no fish of its own, no shark, no jellyfish for now
-    let calm = |g: &mut Game| {
-        g.set_arr("f_st", &[-1.0; 4]);
-        g.set_arr("f_w", &[99.0; 4]);
-        g.set_num("sh_t", 99.0);
-        g.set_num("j_t", 99.0);
-    };
+    let calm = |g: &mut Game| g.calm();
     calm(&mut g);
     let bot = |p| Bot { p, depth: 0.0, speed: 45.0, sloppy: 0.0, press_until: 0.0, drop_kind: None, dropping: false, bait: false, items: false };
     let mut p1 = [bot(0)];
@@ -788,7 +803,7 @@ fn things_in_the_water() {
     assert_eq!(g.arr("p_it")[0], 1.0);
     hold(&mut g, 0);
     assert_eq!((g.arr("p_sc")[0], g.arr("p_n")[0], g.arr("p_cb")[0]), (before.0 + 3.0, before.1 + 2.0, before.2 + 1.0), "the net landed two fish");
-    assert_eq!((g.arr("f_st"), g.arr("p_it"), events(&g).last()), (vec![-1.0, -1.0, 0.0, 0.0], vec![0.0, 1.0], Some(&(12, 0))), "boot and far fish stay; the net is gone");
+    assert_eq!((g.arr("f_st"), g.arr("p_it"), events(&g).last()), (vec![-1.0, -1.0, 0.0, 0.0, -1.0, -1.0], vec![0.0, 1.0], Some(&(12, 0))), "boot and far fish stay; the net is gone");
     // P2's net into an empty sea: 撒空; the brick's buttons do nothing
     calm(&mut g);
     let n = events(&g).len();
@@ -898,7 +913,7 @@ fn things_in_the_water() {
 
     // the jellyfish drifts from left to right at depth 60: P1's hook is below its top, P2's above
     g.set_arr("p_f", &[-1.0, -1.0]);
-    g.set_arr("f_st", &[-1.0; 4]);
+    g.set_arr("f_st", &[-1.0; 6]);
     g.poke("p_cb", 0, 2.0);
     let deg = g.vm.motor(MOTOR[0]).degrees;
     let d = g.arr("p_d")[0] as f64;
@@ -950,6 +965,209 @@ fn things_in_the_water() {
     );
     assert!(reel, "收線 was shown while it pulled");
     assert_eq!((g.arr("p_cb")[0], g.arr("p_popv")[0], g.arr("p_f")[0]), (0.0, 0.0, -1.0));
+}
+
+/// The eel, the king fish, the crowd of fish, the storm, the shaking reel and the round's records,
+/// one at a time on a calmed sea.
+#[test]
+fn more_in_the_water() {
+    let mut g = Game::new();
+    g.run(1.5);
+    g.press_center(2.0);
+    assert!(g.run_while(6.0, |g| g.num("rp_n") > 3.0), "round started");
+    g.calm();
+    let bot = |p| Bot { p, depth: 0.0, speed: 45.0, sloppy: 0.0, press_until: 0.0, drop_kind: None, dropping: false, bait: false, items: false };
+    // both hooks at depth 30 (a thing at y 70 is at the hook)
+    let hooks = |g: &mut Game, d: f64| {
+        for (p, m) in MOTOR.iter().enumerate() {
+            let deg = g.vm.motor(*m).degrees;
+            let now = g.arr("p_d")[p] as f64;
+            g.vm.set_motor_position(*m, deg + (d - now) * 3.0);
+            g.vm.hold_motor(*m, true);
+        }
+        let at = g.vm.time();
+        g.run(at + 1.0);
+        assert!(g.arr("p_d").iter().all(|v| (*v as f64 - d).abs() < 2.0), "hooks {:?}", g.arr("p_d"));
+    };
+    let tap = |g: &mut Game, ps: &[usize]| {
+        let at = g.vm.time();
+        for p in ps {
+            g.vm.set_touch(TOUCH[*p], true);
+        }
+        g.run(at + 0.15);
+        for p in ps {
+            g.vm.set_touch(TOUCH[*p], false);
+        }
+        g.run(at + 0.6);
+    };
+    hooks(&mut g, 30.0);
+    g.set_arr("p_it", &[0.0, 0.0]);
+
+    // ---- the eel. Its body lies over P1's hook, but it is not in the middle yet: a miss
+    g.put(0, 6.0, 60.0, 70.0, 0.5);
+    tap(&mut g, &[0]);
+    assert_eq!((g.arr("p_f"), g.arr("f_st")[0]), (vec![-1.0, -1.0], 0.0), "the eel cannot be struck outside the middle");
+    g.put(0, 6.0, 89.0, 70.0, 0.5);
+    let at = g.vm.time();
+    g.run(at + 0.2);
+    g.snap("new_eel");
+    // in the middle P2 strikes: P2 has it, the message says so, P1's reel would feel it
+    g.put(0, 6.0, 89.0, 70.0, 0.5);
+    g.set_num("o_rm", 0.0);
+    tap(&mut g, &[1]);
+    assert_eq!((g.arr("p_f"), g.arr("f_st")[0], g.arr("p_popv")[1]), (vec![-1.0, 0.0], 2.0, -7.0), "P2 got the eel");
+    g.snap("new_eel_hooked");
+    g.set_num("o_rm", 1.0);
+    let mut p2 = [bot(1)];
+    let before = (g.arr("p_sc")[1], g.arr("p_n")[1]);
+    assert!(play(&mut g, &mut p2, 8.0, |g| g.arr("p_n")[1] == before.1 + 1.0), "the eel was landed\n{}", g.vm.lcd().to_ascii());
+    assert_eq!((g.arr("p_sc")[1], events(&g).last()), (before.0 + 6.0, Some(&(2, 1))), "6 points; the short replay counts it as a big fish");
+    // both strike in the same tick: a coin decides, each player gets it some of the time
+    let mut got = [0, 0];
+    for _ in 0..30 {
+        g.calm();
+        g.set_arr("p_f", &[-1.0, -1.0]);
+        g.set_arr("p_cool", &[0.0, 0.0]);
+        g.set_arr("p_stun", &[0.0, 0.0]);
+        hooks(&mut g, 30.0);
+        g.put(0, 6.0, 89.0, 70.0, 0.5);
+        tap(&mut g, &[0, 1]);
+        let f = g.arr("p_f");
+        assert!(f == [0.0, -1.0] || f == [-1.0, 0.0], "exactly one player has the eel: {f:?}");
+        got[if f[0] == 0.0 { 0 } else { 1 }] += 1;
+        if got[0] > 0 && got[1] > 0 {
+            break;
+        }
+    }
+    assert!(got[0] > 0 && got[1] > 0, "each player wins the coin some of the time: {got:?}");
+    g.calm();
+    g.set_arr("p_f", &[-1.0, -1.0]);
+    g.set_arr("p_stun", &[0.0, 0.0]);
+
+    // ---- the king fish: when its time has come, the next fish is the king, with a sign
+    g.set_num("kg_t", 0.05);
+    g.poke("f_w", 2, 0.3);
+    assert!(g.run_while(2.0, |g| g.arr("f_st")[2] == 0.0), "a fish came");
+    assert_eq!((g.arr("f_k")[2], g.num("kg_go"), g.num("kg_s") > 0.5), (7.0, 0.0, true), "it is the king fish, once");
+    assert!(g.run_while(1.0, |g| g.shows("魚王！", 71, 36, 1)), "its sign\n{}", g.vm.lcd().to_ascii());
+    let at = g.vm.time();
+    g.run(at + 1.0);
+    g.snap("new_king");
+    assert!(g.run_while(1.5, |g| g.vm.sound_log().iter().any(|t| t.frequency == 3136)), "its jingle");
+    g.poke("f_w", 3, 0.2);
+    assert!(g.run_while(2.0, |g| g.arr("f_st")[3] == 0.0) && g.arr("f_k")[3] != 7.0, "the fish after it is an ordinary one");
+    // landed: 15 points, the mark for the result screen, a golden fish in the short replay
+    g.calm();
+    g.set_arr("p_cb", &[0.0, 0.0]);
+    g.put(0, 7.0, 0.0, 70.0, 30.0);
+    let mut p1 = [bot(0)];
+    let before = g.arr("p_sc")[0];
+    assert!(play(&mut g, &mut p1, 10.0, |g| g.arr("p_kg")[0] == 1.0), "the king fish was landed\n{}", g.vm.lcd().to_ascii());
+    assert_eq!((g.arr("p_sc")[0], g.arr("p_mx")[0], events(&g).last()), (before + 15.0, 1.0, Some(&(3, 0))));
+    g.calm();
+
+    // ---- the crowd: the two extra places fill, no boot and no eel comes, a sign with a bar
+    g.set_num("fz_t", 0.05);
+    assert!(g.run_while(1.0, |g| g.num("fz_on") > 9.0), "the crowd has come");
+    let n = g.vm.sound_log().len();
+    assert!(g.run_while(1.5, |g| g.vm.sound_log()[n.saturating_sub(4)..].iter().any(|t| t.frequency == 2093 && t.duration_ms == 180)), "its jingle");
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut sign = false;
+    let mut most = 0;
+    let at = g.vm.time();
+    while g.vm.time() < at + 9.0 {
+        let t = g.vm.time() + 0.1;
+        g.run(t);
+        let (st, k) = (g.arr("f_st"), g.arr("f_k"));
+        most = most.max(st.iter().filter(|v| **v == 0.0).count());
+        for i in 0..6 {
+            if st[i] == 0.0 {
+                kinds.insert(k[i] as i32);
+            }
+        }
+        sign |= g.shows("魚群！", 71, 36, 1) && g.vm.lcd().pixel(72, 49);
+        if most == 6 && g.shows("魚群！", 71, 36, 1) {
+            g.snap("new_crowd");
+        }
+    }
+    assert!(most == 6 && sign, "six fish at once ({most}) and the sign\n{}", g.vm.lcd().to_ascii());
+    assert!(!kinds.contains(&4) && !kinds.contains(&6) && kinds.len() >= 2, "only fish in a crowd: {kinds:?}");
+    // afterwards the two extra places empty and stay empty
+    assert!(g.run_while(25.0, |g| g.num("fz_on") == 0.0 && g.arr("f_st")[4] == -1.0 && g.arr("f_st")[5] == -1.0), "the crowd is over: {:?}", g.arr("f_st"));
+    let at = g.vm.time();
+    g.run(at + 4.0);
+    assert_eq!(&g.arr("f_st")[4..], [-1.0, -1.0], "no fish in the extra places outside a crowd");
+    assert!(g.num("fz_t") <= 0.0, "it comes once a round");
+    g.calm();
+
+    // ---- the storm: a fish is thrown up and down three times as far, rain falls, lightning
+    let swing = |g: &mut Game| {
+        g.put(0, 1.0, 20.0, 80.0, 4.0);
+        let (mut lo, mut hi) = (999.0f32, -999.0f32);
+        let at = g.vm.time();
+        while g.vm.time() < at + 2.5 {
+            let t = g.vm.time() + 0.1;
+            g.run(t);
+            lo = lo.min(g.arr("f_y")[0]);
+            hi = hi.max(g.arr("f_y")[0]);
+        }
+        hi - lo
+    };
+    let rain = |g: &mut Game| {
+        // black pixels in the air left of P1's rod, over half a second of pictures
+        let mut n = 0;
+        let at = g.vm.time();
+        while g.vm.time() < at + 0.5 {
+            let t = g.vm.time() + 0.1;
+            g.run(t);
+            n += (4..26).flat_map(|x| (11..24).map(move |y| (x, y))).filter(|(x, y)| g.vm.lcd().pixel(*x, *y)).count();
+        }
+        n
+    };
+    let fair = (swing(&mut g), rain(&mut g));
+    g.set_num("wx", 1.0);
+    g.set_num("wx_t", 99.0);
+    let storm = (swing(&mut g), rain(&mut g));
+    assert!(fair.0 < 7.0 && storm.0 > 14.0, "the swing of a fish, fair and storm: {} {}", fair.0, storm.0);
+    assert!(fair.1 == 0 && storm.1 > 10, "rain in the air, fair and storm: {} {}", fair.1, storm.1);
+    g.set_num("wx_t", 0.05);
+    assert!(g.run_while(1.0, |g| g.num("wx_f") > 0.0), "lightning");
+    g.put(1, 2.0, 60.0, 90.0, 8.0);
+    g.put(2, 0.0, 120.0, 55.0, -20.0);
+    let at = g.vm.time();
+    g.run(at + 0.2);
+    g.snap("new_storm");
+    assert!(g.run_while(1.5, |g| g.vm.sound_log().iter().any(|t| t.frequency == 55)), "thunder");
+    assert!(g.num("wx_t") >= 3.5, "the next bolt is some seconds away");
+    g.calm();
+
+    // ---- the reel shakes after a bite (pushed one way and the other); not when switched off
+    let shake = |g: &mut Game, on: bool| {
+        g.calm();
+        g.set_num("o_rm", if on { 0.0 } else { 1.0 });
+        g.set_arr("p_f", &[-1.0, -1.0]);
+        g.set_arr("p_cool", &[0.0, 0.0]);
+        hooks(g, 30.0);
+        g.put(0, 0.0, 44.0, 70.0, 0.5);
+        g.vm.set_touch(TOUCH[0], true);
+        let (mut lo, mut hi) = (0.0f32, 0.0f32);
+        let at = g.vm.time();
+        while g.vm.time() < at + 0.5 {
+            let t = g.vm.time() + 0.02;
+            g.run(t);
+            lo = lo.min(g.arr("p_pw")[0]);
+            hi = hi.max(g.arr("p_pw")[0]);
+        }
+        g.vm.set_touch(TOUCH[0], false);
+        assert_eq!(g.arr("p_f")[0], 0.0, "the small fish is on the hook");
+        (lo, hi)
+    };
+    // two ticks: the tick of the bite (nothing pulls yet) and the next (the fish pulls 10), pushed
+    // 24 one way and then the other
+    let (lo, hi) = shake(&mut g, true);
+    assert!((lo, hi) == (-14.0, 24.0) || (lo, hi) == (-24.0, 34.0), "the shake of a bite: {lo} {hi}");
+    let (lo, hi) = shake(&mut g, false);
+    assert!(lo == 0.0 && (hi == 10.0 || hi == 22.0), "switched off: only the fish pulls (10, 22 while it thrashes): {lo} {hi}");
 }
 
 /// One player against the brick (settings, 電腦 難): the brick catches fish as P2 without motor C,
@@ -1031,7 +1249,7 @@ fn tutorial_for_one_player() {
     g.press(BrickButton::Left, 2.0);
     g.run(2.6);
     assert!(g.shows("轉 P1 的馬達，把魚鉤放下去", 5, 90, 1) && g.shows("右鍵下一步 中鍵離開", 53, 114, 1), "first step\n{}", g.vm.lcd().to_ascii());
-    assert_eq!((g.num("t_s"), g.arr("f_st")), (0.0, vec![-1.0; 4]), "an empty sea");
+    assert_eq!((g.num("t_s"), g.arr("f_st")), (0.0, vec![-1.0; 6]), "an empty sea");
     let mut p1 = [Bot { p: 0, depth: 0.0, speed: 45.0, sloppy: 0.0, press_until: 0.0, drop_kind: None, dropping: false, bait: false, items: false }];
     // lowering the hook: step 2, a small fish comes
     let deg = g.vm.motor(MOTOR[0]).degrees;
@@ -1060,7 +1278,7 @@ fn tutorial_for_one_player() {
     };
     frame(&g, "4");
     let mut things = vec![];
-    for step in 4..12 {
+    for step in 4..15 {
         let at = g.vm.time();
         g.press(BrickButton::Right, at + 0.2);
         let at = g.vm.time();
@@ -1071,7 +1289,7 @@ fn tutorial_for_one_player() {
         assert_eq!(g.arr("p_it")[0], if step == 8 { 1.0 } else { 0.0 }, "the net is there in the step about it (step {step})");
         frame(&g, &(step + 1).to_string());
     }
-    assert_eq!(things.iter().map(|t| t.0).collect::<Vec<_>>(), [2.0, 4.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0], "big fish, boot, chest in their steps");
+    assert_eq!(things.iter().map(|t| t.0).collect::<Vec<_>>(), [2.0, 4.0, 0.0, 0.0, 0.0, 5.0, 0.0, 6.0, 7.0, 0.0, 0.0], "big fish, boot, chest, eel, king fish in their steps");
     assert!(things[2].1 == 1.0 && things[3].2, "the jellyfish and the shark come in their steps: {things:?}");
     assert!(g.shows("教學結束，按中鍵回開始畫面", 5, 102, 1), "last step\n{}", g.vm.lcd().to_ascii());
     // CENTER: the title again, not a round
@@ -1080,7 +1298,7 @@ fn tutorial_for_one_player() {
     let at = g.vm.time();
     g.run(at + 1.0);
     assert!(g.shows("釣魚對決", 41, 41, 2) && g.num("rp_n") == 0.0, "title again\n{}", g.vm.lcd().to_ascii());
-    assert!(g.arr("f_st").iter().all(|s| *s == 0.0) && g.arr("p_sc") == [0.0, 0.0], "fish swim again, scores are gone");
+    assert!(g.arr("f_st")[..4].iter().all(|s| *s == 0.0) && g.arr("p_sc") == [0.0, 0.0], "fish swim again, scores are gone");
     // and a round after it is a round
     let at = g.vm.time();
     g.press_center(at + 0.3);
@@ -1117,6 +1335,15 @@ fn ports_are_a_setting() {
     press(&mut g, BrickButton::Left, 1);
     assert_eq!((g.arr("o_m"), g.arr("o_t"), g.num("o_row"), g.num("o_top")), (vec![1.0, 2.0], vec![1.0, 2.0], 8.0, 4.0));
     assert!(g.shows("P1 馬達", 8, 38, 1) && g.shows("P2 感測器", 8, 89, 1) && g.shows("鯊魚水母", 8, 21, 1), "the list has moved up\n{}", g.vm.lcd().to_ascii());
+    // the last row: the shaking of the reels can be switched off (and on again)
+    press(&mut g, BrickButton::Down, 1);
+    assert!(g.num("o_row") == 9.0 && g.num("o_top") == 5.0 && g.shows("捲線器震動", 8, 89, 1) && g.shows("有", 128, 89, 1), "ten rows\n{}", g.vm.lcd().to_ascii());
+    press(&mut g, BrickButton::Right, 1);
+    assert!(g.num("o_rm") == 1.0 && g.shows("無", 128, 89, 1), "{}", g.vm.lcd().to_ascii());
+    press(&mut g, BrickButton::Left, 1);
+    assert_eq!(g.num("o_rm"), 0.0);
+    press(&mut g, BrickButton::Up, 1);
+    assert_eq!((g.num("o_row"), g.num("o_top")), (8.0, 5.0));
     // P2 cannot take P1's motor: LEFT from C skips B and goes to A; RIGHT from A skips B again
     press(&mut g, BrickButton::Up, 1);
     press(&mut g, BrickButton::Left, 1);
@@ -1129,10 +1356,7 @@ fn ports_are_a_setting() {
     assert!(g.texts().contains(&"B".to_string()) && g.texts().contains(&"C".to_string()), "title names the new ports: {:?}", g.texts().iter().rev().take(12).collect::<Vec<_>>());
     g.press_center(at + 1.8);
     assert!(g.run_while(8.0, |g| g.num("rp_n") > 5.0), "round started");
-    g.set_arr("f_st", &[-1.0; 4]);
-    g.set_arr("f_w", &[99.0; 4]);
-    g.set_num("sh_t", 99.0);
-    g.set_num("j_t", 99.0);
+    g.calm();
     // the old ports are not read
     for m in MOTOR {
         let deg = g.vm.motor(m).degrees;
@@ -1240,7 +1464,7 @@ fn film_before_the_round() {
     };
     assert!(pictures.len() > 15, "the camera moves: {} different pictures in 4 s on the slow brick", pictures.len());
     assert!(high > 200.0 && low < -20.0 && met, "the camera goes from high above the water to below it: {high} .. {low}, met {met}");
-    assert!(g.shows("預備！", 56, 55, 2), "ready\n{}", g.vm.lcd().to_ascii());
+    assert!(g.run_while(0.8, |g| g.shows("預備！", 56, 55, 2)), "ready\n{}", g.vm.lcd().to_ascii());
     assert!(g.vm.sound_log().iter().any(|s| s.frequency == 262), "the dive has its sound");
     // then the countdown from 5, one number a second, and the round
     let mut seen = vec![];

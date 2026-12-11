@@ -4,6 +4,36 @@ Written while the game was still part of the EV3 Studio repository (until Decemb
 Paths: `tools/fish_duel_dx/` is now `game/`, `examples/fish_duel_dx.ev3s` is `fish_duel_dx.ev3s`,
 `crates/ev3s/tests/` is `crates/checks/tests/`, the page moved from `/ev3-studio/` to `/fishing-dx/`.
 
+## More in the water: eel, king fish, crowd, storm, shaking reels, records
+- Owner: "add everything you think can be added, size does not matter". Six things, all from
+  `rnd()` and ticks (replays stay exact), none with a new event kind (13 kinds x 49 steps x 2 is
+  1274 of the 1296 a pair of characters holds, so there is no room): in the short replay the eel
+  is logged as a big fish (kind 2) and the king as a golden one (kind 3); crowd and storm are
+  not in it. Its end scores come from the link, the running score can be off by the difference.
+- Fish slots: 6. Slots 4 and 5 only count down while `fz_on > 0` (the crowd). Kinds 6 (eel) and
+  7 (king) extend the `k_*` arrays; net and bait still take `f_k <= 3` only.
+- Eel: 88 pixels long (`art.eel_art`), the distance of the hooks is 90. It can be struck only
+  while `abs(f_x - 89) <= 14`, by both players; P1's turn comes first in a tick, so when P2
+  strikes in the same tick `rnd(0, 1)` decides. The brick as P2 and the test bots aim at x 89.
+- King: `kg_t` (20 to 75 % of the round) sets `kg_go`, the next `spawn()` is kind 7. 15 points.
+- Crowd: `fz_t` (25 to 55 % of the round), 10 s: waits are a quarter, speed x 1.3, boots and eels
+  become striped fish.
+- Storm: `wx`, 30 % of the rounds (`reset_world`). Fish bob 9 instead of 3 pixels and their speed
+  swings by half (`gu`, a parabola wave of `anim`). Drawn by `storm()` (12 strokes of rain, a
+  second row of waves, a bolt while `wx_f > 0`). `wx = 0` again at the result screen.
+- Shaking: `p_rm[p]` seconds, added to the pull as +24 / -24 by turns of a tick. It only goes to
+  the motor (`p_pw`), not into the logic; `o_rm` (settings row 10) is not in the seed. On a real
+  brick the push will turn a free reel a little, which the game reads as hook movement: unmeasured.
+- Records: `p_mx` longest streak, `p_kg` landed the king; the result screen shows them in turn
+  with the fish count. Nothing is kept after the program ends (the language cannot store).
+- Cost on the slow brick model (40,000 instructions a second), pictures drawn in the bots' 60 s
+  round: 469 before, 403 in fair weather, 367 in a storm. `.rbf` 95,554 -> 107,368 bytes.
+- The result screen reads its buttons before and after the picture (a 0.15 s press fell between
+  two pictures once the picture took longer). The film before the round shows 預備！ after its
+  loop, for 0.4 s at least: on the slow model the loop's last picture could end after second 5.
+- Tests: `more_in_the_water` (staged, `Game::calm()` now also holds crowd, king, storm and
+  shaking off for the older staged tests).
+
 ## Both films are one scene that ends on the game's picture
 - Owner: the films did not join the game's picture well, and may be more complex (no need to
   mind the cost). Now one scene of 133 corners / 117 lines (`scene_calc()` loops, `scene_draw()`

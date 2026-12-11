@@ -104,7 +104,7 @@ impl Hand {
             target = 0.0;
         } else {
             let mut best: Option<(f32, usize)> = None;
-            for i in 0..4 {
+            for i in 0..6 {
                 if st[i] != 0.0 {
                     continue;
                 }

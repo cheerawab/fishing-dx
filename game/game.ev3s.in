@@ -16,6 +16,11 @@
 # for 4 seconds, or double points for 8 seconds.
 # Bait: without an item, holding the sensor down is bait: the fish nearby come to the hook's
 # depth, for at most 3 seconds, then the bait needs 8 seconds.
+# More in the water: the eel is as long as the way from one hook to the other; when it is in the
+# middle both players can strike and the first one gets it (6 points). The king fish comes once
+# a round: fast, strong, 15 points. Once a round the fish come in a crowd for 10 seconds.
+# Some rounds are stormy: rain, lightning, and the fish are thrown about by the waves.
+# The reel shakes for a moment when something happens to the line (settings: off).
 # The buttons of the brick do nothing in a round but CENTER (pause).
 # One player can play against the brick (settings).
 # On the title screen RIGHT opens the settings and LEFT a tutorial for one player.
@@ -32,26 +37,27 @@ var round_s = 60
 # best score since the program started
 var best = 0
 
-# ---- fish: 4 slots. state -1 waiting, 0 swimming, 1 / 2 on P1 / P2's hook, 3 fleeing
-var f_st = [-1, -1, -1, -1]
-# kind 0 small, 1 striped, 2 big, 3 golden fish, 4 old boot, 5 treasure chest
-var f_k = [0, 0, 0, 0]
-var f_x = [0, 0, 0, 0]
-var f_y = [0, 0, 0, 0]
-var f_y0 = [0, 0, 0, 0]
-var f_v = [0, 0, 0, 0]
-var f_ph = [0, 0, 0, 0]
-var f_w = [0, 0, 0, 0]
+# ---- fish: 6 slots (the last two only fill while the fish come in a crowd). state -1 waiting,
+# 0 swimming, 1 / 2 on P1 / P2's hook, 3 fleeing
+var f_st = [-1, -1, -1, -1, -1, -1]
+# kind 0 small, 1 striped, 2 big, 3 golden fish, 4 old boot, 5 treasure chest, 6 eel, 7 king fish
+var f_k = [0, 0, 0, 0, 0, 0]
+var f_x = [0, 0, 0, 0, 0, 0]
+var f_y = [0, 0, 0, 0, 0, 0]
+var f_y0 = [0, 0, 0, 0, 0, 0]
+var f_v = [0, 0, 0, 0, 0, 0]
+var f_ph = [0, 0, 0, 0, 0, 0]
+var f_w = [0, 0, 0, 0, 0, 0]
 # per kind: half width, half height, points, pull power, slowest speed, extra speed,
 # highest place, room below it (small fish near the surface, big ones deep, the chest on the bed)
-var k_hw = [6, 10, 16, 9, 7, 7]
-var k_hh = [3, 6, 8, 5, 5, 4]
-var k_pt = [1, 2, 5, 8, -3, 2]
-var k_pw = [10, 16, 26, 18, 4, 20]
-var k_v0 = [28, 18, 10, 50, 12, 14]
-var k_vr = [22, 14, 8, 20, 8, 6]
-var k_y0 = [46, 56, 84, 92, 50, 104]
-var k_yr = [26, 34, 22, 14, 54, 3]
+var k_hw = [6, 10, 16, 9, 7, 7, 44, 9]
+var k_hh = [3, 6, 8, 5, 5, 4, 5, 6]
+var k_pt = [1, 2, 5, 8, -3, 2, 6, 15]
+var k_pw = [10, 16, 26, 18, 4, 20, 24, 30]
+var k_v0 = [28, 18, 10, 50, 12, 14, 20, 60]
+var k_vr = [22, 14, 8, 20, 8, 6, 6, 12]
+var k_y0 = [46, 56, 84, 92, 50, 104, 58, 70]
+var k_yr = [26, 34, 22, 14, 54, 3, 36, 30]
 
 # ---- players (0 = P1, 1 = P2)
 var p_tch = [0, 0]
@@ -87,6 +93,27 @@ var p_bc = [0, 0]
 var p_bon = [0, 0]
 var pwb = 0
 var pwc = 0
+# seconds the reel still shakes (a bite, a sting, a lost catch); longest streak of the round;
+# 1 = this player landed the king fish
+var p_rm = [0, 0]
+var p_mx = [0, 0]
+var p_kg = [0, 0]
+
+# ---- the fish come in a crowd, once a round: seconds until then, seconds it still lasts
+var fz_t = 999
+var fz_on = 0
+# ---- the king fish, once a round: seconds until it comes, 1 = the next fish is the king,
+# seconds its sign is still shown
+var kg_t = 999
+var kg_go = 0
+var kg_s = 0
+# ---- the weather of the round: 0 fair, 1 storm. Lightning: seconds until the next bolt,
+# seconds the bolt is still shown, where it is. gu: how the waves push the fish now (-1..1)
+var wx = 0
+var wx_t = 3
+var wx_f = 0
+var wx_x = 14
+var gu = 0
 
 # ---- bubbles
 var b_x = [20, 60, 95, 130, 160]
@@ -116,6 +143,7 @@ var c_b = 0
 var c_i = 0
 var c_r = 0
 var c_p = 0
+var c_e = 0
 
 # ---- time and animation
 var now = 0
@@ -159,6 +187,8 @@ var mu_v = 25
 var sf_v = 70
 var o_shk = 0
 var o_cpu = 0
+# 1 = the reels do not shake (not in the seed: it changes nothing but the motors)
+var o_rm = 0
 # where the reels and the touch sensors are plugged in, for P1 and P2:
 # o_m: motor port 0 = A, 1 = B, 2 = C, 3 = D.  o_t: sensor port 0 = 1 ... 3 = 4.
 var o_m = [0, 3]
@@ -201,6 +231,7 @@ var qs = 0
 var qled = 0
 var qpress = False
 var qz = 0
+var qe = 0
 # ---- the two films (the opening when the program starts: i_on; the one before a round: s_on;
 # 1 = shown). One scene of wire in space, seen by a camera: x to the right, y up (0 = the water),
 # z away. It is laid out so that a camera straight from the side, 150 away and 28 under the
@@ -352,12 +383,26 @@ def spawn(i):
         gk = 4
     if r >= 96:
         gk = 5
+    if r < 3:
+        gk = 6
+    # in a crowd there are only fish, and they are in a hurry
+    if fz_on > 0:
+        if gk == 4 or gk == 6:
+            gk = 1
+    if kg_go == 1:
+        kg_go = 0
+        kg_s = 1.6
+        gk = 7
+        sfx = 17
     rnd(0, 1)
     gd = 1 - 2 * r
     f_k[i] = gk
-    f_x[i] = 89 - 115 * gd
+    # it starts just outside the picture, however long it is
+    f_x[i] = 89 - (109 + k_hw[gk]) * gd
     rnd(0, k_vr[gk])
     f_v[i] = (k_v0[gk] + r) * gd
+    if fz_on > 0:
+        f_v[i] = f_v[i] * 1.3
     rnd(0, k_yr[gk])
     f_y0[i] = k_y0[gk] + r
     f_y[i] = f_y0[i]
@@ -367,19 +412,24 @@ def spawn(i):
 
 def step_fish(i):
     if f_st[i] == -1:
-        f_w[i] = f_w[i] - dt
-        if f_w[i] <= 0:
-            spawn(i)
+        # the last two places are only for the crowd
+        if i < 4 or fz_on > 0:
+            f_w[i] = f_w[i] - dt
+            if f_w[i] <= 0:
+                spawn(i)
     elif f_st[i] == 0 or f_st[i] == 3:
-        f_x[i] = f_x[i] + f_v[i] * dt * (0.8 + 0.2 * mult)
+        # in a storm the waves push and hold the fish in turn
+        f_x[i] = f_x[i] + f_v[i] * dt * (0.8 + 0.2 * mult) * (1 + 0.5 * wx * gu)
         f_ph[i] = f_ph[i] + 200 * dt
-        # up and down 3 pixels (a parabola wave: the same result on every machine)
+        # up and down 3 pixels, 9 in a storm (a parabola wave: the same result on every machine)
         gw = f_ph[i] % 360 / 180 - 1
-        f_y[i] = f_y0[i] - 12 * gw * (1 - abs(gw))
-        if f_x[i] < -30 or f_x[i] > 208:
+        f_y[i] = f_y0[i] - (12 + 24 * wx) * gw * (1 - abs(gw))
+        if f_x[i] < -24 - k_hw[f_k[i]] or f_x[i] > 202 + k_hw[f_k[i]]:
             f_st[i] = -1
             rnd(0, 12)
             f_w[i] = 0.3 + r / 10
+            if fz_on > 0:
+                f_w[i] = f_w[i] / 4
 
 # time step from the clock (title and result screens; the round has ticks of 0.1 s)
 def free_step():
@@ -394,9 +444,11 @@ def world():
     wag = floor(anim * 2.5) % 2
     wag2 = 1 - 2 * (floor(anim * 5) % 2)
     blink = floor(anim * 2.5) % 2
-    wv = anim * 10 % 8
+    wv = anim * (10 + 14 * wx) % 8
+    gw = anim * 45 % 360 / 180 - 1
+    gu = 4 * gw * (1 - abs(gw))
     n1 = 0
-    repeat 4:
+    repeat 6:
         step_fish(n1)
         n1 = n1 + 1
     n1 = 0
@@ -407,6 +459,37 @@ def world():
             rnd(0, 165)
             b_x[n1] = 6 + r
         n1 = n1 + 1
+
+# What the sea does in a round: the crowd of fish, the king fish, the lightning of a storm.
+def sea_step():
+    if fz_t > 0:
+        fz_t = fz_t - dt
+        if fz_t <= 0:
+            fz_on = 10
+            sfx = 16
+            # the free places fill one after the other
+            n3 = 0
+            repeat 6:
+                if f_st[n3] == -1:
+                    f_w[n3] = 0.15 * n3
+                n3 = n3 + 1
+    else:
+        fz_on = max(fz_on - dt, 0)
+    if kg_t > 0:
+        kg_t = kg_t - dt
+        if kg_t <= 0:
+            kg_go = 1
+    kg_s = max(kg_s - dt, 0)
+    if wx == 1:
+        wx_f = max(wx_f - dt, 0)
+        wx_t = wx_t - dt
+        if wx_t <= 0:
+            rnd(0, 5)
+            wx_t = 4 + r
+            rnd(0, 1)
+            wx_x = 14 + 150 * r
+            wx_f = 0.4
+            sfx = 18
 
 def reset_players():
     n1 = 0
@@ -431,13 +514,24 @@ def reset_players():
         p_ba[n1] = 0
         p_bc[n1] = 0
         p_bon[n1] = 0
+        p_rm[n1] = 0
+        p_mx[n1] = 0
+        p_kg[n1] = 0
         j_hit[n1] = 0
         n1 = n1 + 1
     n1 = 0
-    repeat 4:
+    repeat 6:
         if f_st[n1] == 1 or f_st[n1] == 2:
             f_st[n1] = 0
         n1 = n1 + 1
+    # fair weather and nothing special outside a round (reset_world() sets the round's)
+    fz_t = 999
+    fz_on = 0
+    kg_t = 999
+    kg_go = 0
+    kg_s = 0
+    wx = 0
+    wx_f = 0
     sh_st = 0
     rnd(0, 6)
     sh_t = 10 + r
@@ -454,7 +548,7 @@ def reset_players():
 # fish, bubbles and clocks: the same start for the same seed
 def reset_world():
     n1 = 0
-    repeat 4:
+    repeat 6:
         f_st[n1] = -1
         rnd(0, 12)
         f_w[n1] = 0.2 + r / 10
@@ -471,6 +565,16 @@ def reset_world():
     frames = 0
     ev_n = 0
     tleft = round_s
+    # the crowd comes after a quarter to a bit over half of the round, the king fish somewhere
+    # between a fifth and three quarters; three rounds in ten are stormy
+    rnd(0, 30)
+    fz_t = round_s * (0.25 + r / 100)
+    rnd(0, 55)
+    kg_t = round_s * (0.2 + r / 100)
+    rnd(0, 99)
+    if r < 30:
+        wx = 1
+    wx_t = 3
 
 # ---- the ports. Only the chosen ones are read or driven.
 # reads both reels and both touch sensors into in_m and in_t
@@ -548,7 +652,7 @@ def drop_fish(p):
 # and right come to the hook's depth, 3 pixels a tick.
 def bait():
     n2 = 0
-    repeat 4:
+    repeat 6:
         if f_st[n2] == 0 and f_k[n2] <= 3 and abs(f_x[n2] - qx) < 70:
             f_y0[n2] = f_y0[n2] + min(max(qy + 4 - f_y0[n2], -3), 3)
         n2 = n2 + 1
@@ -559,7 +663,7 @@ def use_item(p):
         # the net: every fish within 30 pixels to the sides and 22 up and down is landed
         qt = 0
         n2 = 0
-        repeat 4:
+        repeat 6:
             if f_st[n2] == 0 and f_k[n2] <= 3 and abs(f_x[n2] - qx) <= 30 and abs(f_y[n2] - qy - 4) <= 22:
                 qt = qt + k_pt[f_k[n2]]
                 p_n[p] = p_n[p] + 1
@@ -585,6 +689,7 @@ def use_item(p):
         # the other player's line is tangled: the catch gets away, no strike and no item for 4 s
         drop_fish(1 - p)
         p_stun[1 - p] = 4
+        p_rm[1 - p] = 0.5
         p_popv[1 - p] = -4
         p_pop[1 - p] = 1.6
         log_ev(9, p)
@@ -610,6 +715,7 @@ def player(p):
     p_dbl[p] = max(p_dbl[p] - dt, 0)
     p_net[p] = max(p_net[p] - dt, 0)
     p_bc[p] = max(p_bc[p] - dt, 0)
+    p_rm[p] = max(p_rm[p] - dt, 0)
     # the sensor held down with an empty hook for 0.6 s: the item; without an item it is bait,
     # for 3 s at most, then 8 s without
     if p_tch[p] == 1 and p_f[p] < 0 and p_stun[p] <= 0:
@@ -644,17 +750,38 @@ def player(p):
             p_ring[p] = 0.2
             qhit = -1
             n2 = 0
-            repeat 4:
+            repeat 6:
                 if qhit < 0 and f_st[n2] == 0:
                     qk = f_k[n2]
-                    if abs(f_x[n2] - qx) <= k_hw[qk] + 3 and abs(f_y[n2] - qy - 4) <= k_hh[qk] + 4:
+                    qe = abs(f_x[n2] - qx) - k_hw[qk] - 3
+                    # the eel can only be struck while it lies between the two hooks: then
+                    # both players reach it
+                    if qk == 6:
+                        qe = abs(f_x[n2] - 89) - 14
+                    if qe <= 0 and abs(f_y[n2] - qy - 4) <= k_hh[qk] + 4:
                         qhit = n2
                 n2 = n2 + 1
+            if qhit >= 0:
+                # both strike at the eel in the same tick: a coin decides (P1's turn comes
+                # first, so without it P1 would always win)
+                if f_k[qhit] == 6 and p == 0 and p_tch[1] == 1 and p_prev[1] == 0 and p_f[1] < 0:
+                    if p_stun[1] <= 0 and p_cool[1] <= 0 and abs(f_y[qhit] - 40 - p_d[1]) <= 8:
+                        rnd(0, 1)
+                        if r == 1:
+                            qhit = -2
             if qhit >= 0:
                 f_st[qhit] = p + 1
                 p_f[p] = qhit
                 p_esc[p] = 0
+                p_rm[p] = 0.2
                 sfx = 2
+                if f_k[qhit] >= 6:
+                    p_rm[p] = 0.5
+                if f_k[qhit] == 6:
+                    # got it before the other one, whose reel feels it too
+                    p_popv[p] = -7
+                    p_pop[p] = 1
+                    p_rm[1 - p] = 0.3
             else:
                 p_cool[p] = 0.35
                 sfx = 3
@@ -695,7 +822,7 @@ def player(p):
                 p_sc[p] = p_sc[p] + qpts
                 p_popv[p] = qpts
                 sfx = 4
-                if qk == 2 or qk == 3:
+                if qk == 2 or qk == 3 or qk >= 6:
                     sfx = 5
                 if qk == 5:
                     # the chest holds an item (it takes the place of the one the player had)
@@ -705,7 +832,15 @@ def player(p):
                     sfx = 5
                 else:
                     p_n[p] = p_n[p] + 1
-                    log_ev(qk, p)
+                    # (the short replay knows six kinds: the eel counts as a big fish there,
+                    # the king as a golden one)
+                    if qk == 6:
+                        log_ev(2, p)
+                    elif qk == 7:
+                        p_kg[p] = 1
+                        log_ev(3, p)
+                    else:
+                        log_ev(qk, p)
         elif p_esc[p] > 1.2:
             # dragged to the bottom: the fish gets away
             f_st[qj] = 3
@@ -716,9 +851,14 @@ def player(p):
             p_cb[p] = 0
             p_popv[p] = 0
             p_pop[p] = 1.2
+            p_rm[p] = 0.3
             qpw = 0
             log_ev(4, p)
             sfx = 6
+    p_mx[p] = max(p_mx[p], p_cb[p])
+    # the reel shakes: pushed one way and the other, a tick each
+    if p_rm[p] > 0 and o_rm == 0:
+        qpw = qpw + 24 * (1 - 2 * (floor(anim * 10 + 0.5) % 2))
     p_pw[p] = qpw
 
 def shark_step():
@@ -743,7 +883,7 @@ def shark_step():
         # everything at its mouth is eaten, also the fish on a hook
         smx = sh_x + 16 * sh_d
         n3 = 0
-        repeat 4:
+        repeat 6:
             if f_st[n3] >= 0:
                 if abs(f_x[n3] - smx) < 12 and abs(f_y[n3] - sh_y) < 11:
                     sst = f_st[n3]
@@ -751,6 +891,7 @@ def shark_step():
                         p_f[sst - 1] = -1
                         p_cb[sst - 1] = 0
                         p_stun[sst - 1] = 1.5
+                        p_rm[sst - 1] = 0.5
                         p_popv[sst - 1] = -1
                         p_pop[sst - 1] = 1.2
                         log_ev(5, sst - 1)
@@ -790,6 +931,7 @@ def jelly_step():
                 j_hit[n3] = 1
                 drop_fish(n3)
                 p_stun[n3] = 2
+                p_rm[n3] = 0.5
                 p_cb[n3] = 0
                 p_popv[n3] = -3
                 p_pop[n3] = 1.2
@@ -811,7 +953,7 @@ def cpu():
     if p_it[1] == 1:
         c_b = 0
         c_i = 0
-        repeat 4:
+        repeat 6:
             if f_st[c_i] == 0 and f_k[c_i] <= 3 and abs(f_x[c_i] - 134) <= 26 and abs(f_y[c_i] - 40 - p_d[1]) <= 18:
                 c_b = c_b + 1
             c_i = c_i + 1
@@ -837,9 +979,13 @@ def cpu():
         c_k = -1
         c_b = 0
         c_i = 0
-        repeat 4:
+        repeat 6:
             if f_st[c_i] == 0 and f_k[c_i] != 4:
-                c_a = (134 - f_x[c_i]) / f_v[c_i]
+                # where it can be struck: at the hook, the eel in the middle
+                c_e = 134
+                if f_k[c_i] == 6:
+                    c_e = 89
+                c_a = (c_e - f_x[c_i]) / f_v[c_i]
                 if c_a > -0.1 and c_a < 2.5 and abs(k_pt[f_k[c_i]] + 4 * floor(f_k[c_i] / 5)) > c_b:
                     c_b = abs(k_pt[f_k[c_i]] + 4 * floor(f_k[c_i] / 5))
                     c_k = c_i
@@ -847,7 +993,10 @@ def cpu():
         c_t = 30
         if c_k >= 0:
             c_t = min(max(f_y0[c_k] - 40, 0), 80)
-            if abs(f_x[c_k] - 134) <= k_hw[f_k[c_k]] and abs(f_y[c_k] - 40 - p_d[1]) <= k_hh[f_k[c_k]] + 3:
+            c_e = abs(f_x[c_k] - 134) - k_hw[f_k[c_k]]
+            if f_k[c_k] == 6:
+                c_e = abs(f_x[c_k] - 89) - 12
+            if c_e <= 0 and abs(f_y[c_k] - 40 - p_d[1]) <= k_hh[f_k[c_k]] + 3:
                 rnd(0, 9)
                 if c_p == 0 and r < 8 * o_cpu - 6:
                     rp_v[3] = 1
@@ -887,12 +1036,23 @@ def fish(i):
                 screen.line(gx + 7, gy + 7, gx + 7, gy + 11)
         elif gk == 4:
             junk(gx, gy, 1)
-        else:
+        elif gk == 5:
             chest(gx, gy, 1)
             # the chest glitters
             if wag > 0:
                 screen.line(gx - 2, gy - 8, gx + 2, gy - 8)
                 screen.line(gx, gy - 10, gx, gy - 6)
+        elif gk == 6:
+            eel(gx, gy, gd, wag)
+        else:
+            fish_k(gx, gy, gd, wag)
+            # the king fish twinkles on both sides
+            if wag > 0:
+                screen.line(gx - 14, gy - 5, gx - 10, gy - 5)
+                screen.line(gx - 12, gy - 7, gx - 12, gy - 3)
+            else:
+                screen.line(gx + 11, gy + 6, gx + 15, gy + 6)
+                screen.line(gx + 13, gy + 4, gx + 13, gy + 8)
 
 def weed(x, ph):
     gs = 3 * sin(anim * 100 + ph)
@@ -906,8 +1066,37 @@ def bubble(i):
 
 # the sea without the boat: clear, waves, sea bed, weeds, bubbles, fish.
 # Waves and ground are rows of text: one draw call each.
+# one stroke of rain at column x; k: how far it is down its way
+def drop(x, k):
+    gs = 10 + (anim * 80 + k) % 14
+    screen.line(x, gs, x - 3, gs + 6)
+
+# a storm: rain in the air, a second row of waves, now and then a bolt of lightning
+def storm():
+    screen.text("~~~~~~~~~~~~~~~~~~~~~~~~", 0 - wv, 26, font=1)
+    drop(7, 0)
+    drop(16, 8)
+    drop(26, 3)
+    drop(36, 11)
+    drop(46, 6)
+    drop(54, 13)
+    drop(126, 5)
+    drop(135, 10)
+    drop(145, 1)
+    drop(155, 9)
+    drop(165, 4)
+    drop(175, 12)
+    if wx_f > 0:
+        screen.line(wx_x, 11, wx_x - 5, 19)
+        screen.line(wx_x + 1, 11, wx_x - 4, 19)
+        screen.line(wx_x - 5, 19, wx_x + 2, 19)
+        screen.line(wx_x + 2, 19, wx_x - 4, 29)
+        screen.line(wx_x + 3, 19, wx_x - 3, 29)
+
 def draw_world():
     screen.clear()
+    if wx == 1:
+        storm()
     screen.text("~~~~~~~~~~~~~~~~~~~~~~~~", wv - 8, 31, font=1)
     screen.text(".:'.,:.'.:'.,:.'.:'.,:.'", -4, 119, invert=True)
     # the row of text stops at x = 171 (a character that does not fit is left out): fill the rest
@@ -927,6 +1116,8 @@ def draw_world():
     fish(1)
     fish(2)
     fish(3)
+    fish(4)
+    fish(5)
 
 def draw_shark():
     if sh_st == 1 and blink > 0:
@@ -988,8 +1179,10 @@ def rig(p):
             screen.text("纏住", 2 + 150 * p, 13 + 4 * p_pop[p])
         elif p_popv[p] == -5:
             screen.text("雙倍", 2 + 150 * p, 13 + 4 * p_pop[p])
-        else:
+        elif p_popv[p] == -6:
             screen.text("撒空", 2 + 150 * p, 13 + 4 * p_pop[p])
+        else:
+            screen.text("搶到", 2 + 150 * p, 13 + 4 * p_pop[p])
     elif p_f[p] >= 0 and p_d[p] >= 66 and blink > 0:
         screen.text("收線", 2 + 150 * p, 14)
 
@@ -1036,7 +1229,17 @@ def hud():
     if p_cb[1] >= 3:
         screen.rect(164, 11, 4, 2, fill=True)
 
-# one row of the settings screen (row i of 9, five are on the screen from row o_top on): the
+# what the sea is up to, in the water under the boat: the crowd of fish (with a bar that runs
+# out), the king fish has come
+def signs():
+    if fz_on > 0:
+        if blink > 0:
+            screen.text("魚群！", 71, 36)
+        screen.rect(71, 49, floor(3.6 * fz_on), 2, fill=True)
+    elif kg_s > 0 and blink > 0:
+        screen.text("魚王！", 71, 36)
+
+# one row of the settings screen (row i of 10, five are on the screen from row o_top on): the
 # name, the value, and "<" ">" around the value of the chosen row
 def set_row(i):
     o_y = 21 + 17 * (i - o_top)
@@ -1082,9 +1285,15 @@ def set_row(i):
     elif i == 7:
         screen.text("P2 馬達", 8, o_y)
         port_name(o_m[1])
-    else:
+    elif i == 8:
         screen.text("P2 感測器", 8, o_y)
         screen.text(o_t[1] + 1, 130, o_y + 2, font=1)
+    else:
+        screen.text("捲線器震動", 8, o_y)
+        if o_rm == 0:
+            screen.text("有", 128, o_y)
+        else:
+            screen.text("無", 128, o_y)
 
 # how loud, in the row at o_y: off, or level 0..2
 def vol_name(off, level):
@@ -1135,7 +1344,7 @@ def settings():
         # more rows above or below
         if o_top > 0:
             screen.text("^", 152, 5, font=1, invert=True)
-        if o_top < 4:
+        if o_top < 5:
             screen.text("v", 164, 5, font=1, invert=True)
         set_row(o_top)
         set_row(o_top + 1)
@@ -1148,9 +1357,9 @@ def settings():
         if button.left:
             o_y = 3
         if button.up:
-            o_row = (o_row + 8) % 9
+            o_row = (o_row + 9) % 10
         elif button.down:
-            o_row = (o_row + 1) % 9
+            o_row = (o_row + 1) % 10
         elif button.center:
             o_go = 0
         elif o_row == 0:
@@ -1189,9 +1398,11 @@ def settings():
         elif o_row == 7:
             next_port(o_m[1], o_m[0], o_y)
             o_m[1] = zc
-        else:
+        elif o_row == 8:
             next_port(o_t[1], o_t[0], o_y)
             o_t[1] = zc
+        else:
+            o_rm = 1 - o_rm
         # the chosen row stays on the screen
         o_top = min(max(o_top, o_row - 4), o_row)
         sfx = 2
@@ -1232,6 +1443,15 @@ def tutor_text():
     elif t_s == 10:
         screen.text("沒有道具時，按住是誘餌", 5, 90)
         screen.text("附近的魚會游到鉤子的深度", 5, 102)
+    elif t_s == 11:
+        screen.text("海鰻很長，游到兩支鉤中間時", 5, 90)
+        screen.text("兩人都釣得到，先按的搶到", 5, 102)
+    elif t_s == 12:
+        screen.text("魚王一局只來一次，15 分", 5, 90)
+        screen.text("游得快、拉力大，別錯過", 5, 102)
+    elif t_s == 13:
+        screen.text("每局有一次魚群，魚會變多", 5, 90)
+        screen.text("暴風雨時魚會被浪推著晃", 5, 102)
     else:
         screen.text("最後 15 秒分數加倍", 5, 90)
         screen.text("教學結束，按中鍵回開始畫面", 5, 102)
@@ -1247,6 +1467,10 @@ def tutor_step(n):
         t_k = 4
     if n == 9:
         t_k = 5
+    if n == 11:
+        t_k = 6
+    if n == 12:
+        t_k = 7
     # no item but in the step about it (and what the chest of the next step gives)
     p_it[0] = 0
     p_it[1] = 0
@@ -1270,7 +1494,7 @@ def tutorial():
     wait until not button.left
     reset_players()
     n1 = 0
-    repeat 4:
+    repeat 6:
         f_st[n1] = -1
         n1 = n1 + 1
     tleft = 60
@@ -1289,13 +1513,13 @@ def tutorial():
         p_tch[0] = in_t[0]
         # the sea is empty but for the one thing of this step, which keeps coming
         n1 = 0
-        repeat 4:
+        repeat 6:
             if f_st[n1] == -1:
                 f_w[n1] = 999
             n1 = n1 + 1
         if t_s > 0 and f_st[0] == -1:
             f_k[0] = t_k
-            f_x[0] = -20
+            f_x[0] = -14 - k_hw[t_k]
             f_y0[0] = 62 + 3 * t_k
             f_y[0] = f_y0[0]
             f_v[0] = 26
@@ -1325,7 +1549,7 @@ def tutorial():
             else:
                 tutor_step(1)
         if button.right and t_b == 0:
-            if t_s >= 11:
+            if t_s >= 14:
                 t_go = 0
             else:
                 tutor_step(t_s + 1)
@@ -1343,7 +1567,7 @@ def tutorial():
         panel(0, 87, 177, 40)
         tutor_text()
         screen.text(t_s + 1, 5, 116, font=1)
-        screen.text("/12 右鍵下一步 中鍵離開", 21, 114)
+        screen.text("/15 右鍵下一步 中鍵離開", 21, 114)
         wait 0.02
     wait until not (button.center or button.right)
     # back to the title: the sea as the program starts with it
@@ -1501,10 +1725,19 @@ def result_panel():
     screen.text(floor(p_sc[0] * v_up + 0.5), 80, 62, font=1)
     screen.text("P2", 56, 76, font=1)
     screen.text(floor(p_sc[1] * v_up + 0.5), 80, 76, font=1)
-    fish_s(118, 66, 1, wag)
-    screen.text("x" + p_n[0], 128, 62)
-    fish_s(118, 80, 1, wag)
-    screen.text("x" + p_n[1], 128, 76)
+    # in turn: how many fish, and the longest streak (with a mark for the king fish)
+    if floor(anim / 1.6) % 2 == 0:
+        fish_s(118, 66, 1, wag)
+        screen.text("x" + p_n[0], 128, 62)
+        fish_s(118, 80, 1, wag)
+        screen.text("x" + p_n[1], 128, 76)
+    else:
+        screen.text("連" + p_mx[0], 112, 62)
+        screen.text("連" + p_mx[1], 112, 76)
+        if p_kg[0] == 1:
+            screen.text("王", 146, 62)
+        if p_kg[1] == 1:
+            screen.text("王", 146, 76)
     screen.text("最高 " + best, 24, 91)
     screen.text(floor(frames / round_s + 0.5) + " fps", 104, 92)
     if rp_mode == 0:
@@ -1871,7 +2104,7 @@ def dive():
     i_t = 0
     sfx = 15
     scene_init()
-    while i_t < 5 and not (button.center or button.left or button.right or button.up or button.down):
+    while i_t < 4.55 and not (button.center or button.left or button.right or button.up or button.down):
         i_t = timer(4)
         i_e = min(i_t / 3.6, 1)
         i_e = i_e * i_e * (3 - 2 * i_e)
@@ -1881,20 +2114,23 @@ def dive():
         i_ty = 0 - 28 * i_e
         i_m = min(max((i_t - 2.8) / 1.0, 0), 1)
         i_m = i_m * i_m * (3 - 2 * i_m)
-        if i_t < 4.55:
-            scene_calc()
+        scene_calc()
         if i_t > 3.8:
             draw_game()
             wipe(i_t - 3.8)
         else:
             screen.clear()
-        if i_t < 4.55:
-            scene_draw()
-        else:
-            # (a large Chinese character is 22 pixels high)
-            panel(47, 50, 84, 32)
-            screen.text("預備！", 56, 55, font=2)
+        scene_draw()
         wait 0.02
+    # The sign, until second 5 and for 0.4 s at least: on a slow brick the last picture of the
+    # film may end after second 5, and the sign must not be left out then.
+    if not (button.center or button.left or button.right or button.up or button.down):
+        draw_game()
+        # (a large Chinese character is 22 pixels high)
+        panel(47, 50, 84, 32)
+        screen.text("預備！", 56, 55, font=2)
+        i_e = max(5, timer(4) + 0.4)
+        wait until timer(4) >= i_e or button.center or button.left or button.right or button.up or button.down
     wait until not (button.center or button.left or button.right or button.up or button.down)
 
 # The opening film, 6.7 seconds (any button ends it): the camera circles the boat once, from
@@ -1985,6 +2221,7 @@ def draw_game():
     rig(0)
     rig(1)
     hud()
+    signs()
 
 # ---- QR code of the replay link: "https://.../#" + 47 pairs of characters 0-9 A-Z
 # (game/qr.py explains the format). Version 5 (37 x 37 squares), level L,
@@ -2196,6 +2433,25 @@ thread:
             sound.tone(1047, 0.15, volume=sf_v)
             sound.tone(784, 0.15, volume=sf_v)
             sound.tone(523, 0.4, volume=sf_v)
+        elif cur == 16:
+            # the fish come in a crowd
+            sound.tone(1047, 0.06, volume=sf_v)
+            sound.tone(1319, 0.06, volume=sf_v)
+            sound.tone(1047, 0.06, volume=sf_v)
+            sound.tone(1319, 0.06, volume=sf_v)
+            sound.tone(1568, 0.06, volume=sf_v)
+            sound.tone(2093, 0.18, volume=sf_v)
+        elif cur == 17:
+            # the king fish
+            sound.tone(1568, 0.08, volume=sf_v)
+            sound.tone(1976, 0.08, volume=sf_v)
+            sound.tone(2349, 0.08, volume=sf_v)
+            sound.tone(3136, 0.25, volume=sf_v)
+        elif cur == 18:
+            # thunder
+            sound.tone(98, 0.1, volume=sf_v)
+            sound.tone(73, 0.16, volume=sf_v)
+            sound.tone(55, 0.3, volume=sf_v)
         elif cur == 15:
             # the dive: down the scale
             sound.tone(1568, 0.09, volume=sf_v)
@@ -2289,6 +2545,9 @@ forever:
                 draw_game()
                 panel(73, 54, 32, 28)
                 screen.text(cnt, 81, 60, font=2)
+                if wx == 1:
+                    panel(63, 86, 52, 18)
+                    screen.text("暴風雨", 71, 89)
         cnt = cnt - 1
     sfx = 11
     mu_i = 0
@@ -2324,6 +2583,7 @@ forever:
             mult = 2
             sfx = 9
         world()
+        sea_step()
         player(0)
         player(1)
         if o_shk == 0:
@@ -2370,6 +2630,8 @@ forever:
     p_f[0] = -1
     p_f[1] = -1
     sh_st = 0
+    # the storm is over (and the result screen stays quick to draw)
+    wx = 0
     sfx = 13
     timer(2).reset()
     last = 0
@@ -2389,6 +2651,15 @@ forever:
             # the show keeps to the clock, however long a picture takes
             if v_on == 1:
                 anim = timer(2)
+            # the buttons are read before the picture and after it: a short press must not
+            # fall into the time a picture takes
+            if rp_mode == 0 and anim > 1:
+                if button.center:
+                    choice = 1
+                elif button.down:
+                    choice = 2
+                elif button.up:
+                    choice = 3
             if v_on == 1 and anim < 5.6:
                 victory()
             else:
@@ -2401,14 +2672,13 @@ forever:
                         screen.rect(178 - vu, 0, vu, 128, fill=True)
                     else:
                         v_on = 0
-            if rp_mode == 0:
-                if anim > 1:
-                    if button.center:
-                        choice = 1
-                    elif button.down:
-                        choice = 2
-                    elif button.up:
-                        choice = 3
+            if rp_mode == 0 and anim > 1 and choice == 0:
+                if button.center:
+                    choice = 1
+                elif button.down:
+                    choice = 2
+                elif button.up:
+                    choice = 3
             wait 0.02
         if choice == 2:
             # ------------------------------------------------------------ replay link
