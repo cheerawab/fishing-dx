@@ -70,7 +70,23 @@ const sound = {
       if (audio.tape) audio.master.connect(audio.tape);
     }
     if (audio.state === 'suspended') audio.resume();
+    this.loud();
     return audio;
+  },
+  // An iPhone or iPad with its ring switch on silent mutes everything made with Web Audio, but
+  // not media that plays. So the page says its sound is media (newer Safari), and keeps a silent
+  // sound file playing while the replay runs (older Safari). Must be called from a tap.
+  loud() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch {}
+    if (!this.keep) {
+      this.keep = new Audio(new URL('./silence.wav', import.meta.url).href);
+      this.keep.loop = true;
+      this.keep.setAttribute('playsinline', '');
+    }
+    const p = this.keep.play();
+    if (p && p.catch) p.catch(() => {});
   },
   get muted() {
     return !audio || (!this.on && !recorder);
@@ -168,7 +184,10 @@ function setPlaying(on) {
     sound.ensure();
     last = performance.now();
     requestAnimationFrame(tick);
-  } else sound.stop();
+  } else {
+    sound.stop();
+    if (sound.keep) sound.keep.pause();
+  }
 }
 
 function tick(now) {
