@@ -162,9 +162,15 @@ function newReplay() {
       ? new FilmPlayer(source.film, (f, s, v) => {
           if (playing) sound.tone(f, s, v);
         })
-      : new Replay(source.data, (n) => {
-          if (playing) sound.request(n);
-        });
+      : new Replay(
+          source.data,
+          (n) => {
+            if (playing) sound.request(n);
+          },
+          (f, s, v) => {
+            if (playing) sound.tone(f, s, v);
+          },
+        );
 }
 
 function seek(t) {
@@ -278,7 +284,7 @@ async function makeVideo() {
         const t = r ? r.t : 0;
         if (t >= jingles.until) startJingle(n, t);
         else jingles.pending = n;
-      });
+      }, (freq, seconds, volume) => tones.push({ t: r.t + 0.01, freq, seconds, volume }));
     }
     replay = r;
     const frames = Math.ceil(total / DT) + Math.round(0.6 / DT);

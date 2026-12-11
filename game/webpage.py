@@ -210,6 +210,14 @@ def jingles(src):
     return out
 
 
+def tune(src):
+    """The background tune: its notes (0 = rest) and its volume in the middle setting."""
+    notes = json.loads(re.search(r"^var mu_n = (\[[\d, ]+\])$", src, re.M).group(1))
+    volume = int(re.search(r"^var mu_v = (\d+)$", src, re.M).group(1))
+    assert len(notes) == 32
+    return {"notes": notes, "volume": volume}
+
+
 def glyphs(chars):
     """{char: [advance, full width (0/1), 14 row bitmaps]} from crates/ev3-glyphs."""
     data = (GLYPHS / "glyphs.bin").read_bytes()
@@ -252,6 +260,7 @@ def data_js(src):
         f"export const FONTS = {json.dumps(fonts)};",
         f"export const GLYPHS = {json.dumps(glyphs(chars & table), ensure_ascii=False)};",
         f"export const JINGLES = {json.dumps(jingles(src))};",
+        f"export const TUNE = {json.dumps(tune(src))};",
         f"export const LINK = {json.dumps(link)};",
         "",
     ]

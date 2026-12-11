@@ -7,7 +7,7 @@
 // in the link: that part is made up (the same way for the same link).
 
 import { makeGame } from './game.gen.js';
-import { LINK } from './data.gen.js';
+import { LINK, JINGLES, TUNE } from './data.gen.js';
 import { Lcd, makeScreen } from './lcd.js';
 
 // length of the round of the link that decode() read last: 60, 90 or 30 s (a game setting)
@@ -248,9 +248,13 @@ export function plan(data) {
 }
 
 export class Replay {
-  constructor(data, onSound = () => {}) {
+  constructor(data, onSound = () => {}, onTone = () => {}) {
     this.data = data;
     this.onSound = onSound;
+    this.onTone = onTone;
+    // the tune of the round, like the game's sound thread plays it: a note at a time, silent
+    // while a jingle sounds (jingles: one at a time, the newest waits for the running one)
+    this.tune = { note: 0, next: 0, quiet: 0, pending: 0 };
     this.lcd = new Lcd();
     this.led = 'green';
     const ambient = rng(hash(data.text) ^ 0xf15b);
@@ -296,7 +300,28 @@ export class Replay {
   }
 
   sfx(n) {
+    const m = this.tune;
+    const length = (k) => 0.01 + (JINGLES[k] || []).reduce((sum, tone) => sum + tone[1], 0);
+    if (this.t >= m.quiet) m.quiet = this.t + length(n);
+    else m.pending = n;
+    this.jingleLength = length;
     this.onSound(n, this.t);
+  }
+
+  /** The next note of the tune when its time has come (in the round, between the jingles). */
+  music() {
+    const m = this.tune;
+    if (m.pending && this.t >= m.quiet) {
+      m.quiet += this.jingleLength(m.pending);
+      m.pending = 0;
+    }
+    if (this.phase !== 'round' || this.t < m.next || this.t < m.quiet) return;
+    const freq = TUNE.notes[m.note];
+    m.note = (m.note + 1) % TUNE.notes.length;
+    // faster in the last 15 seconds
+    const seconds = 0.3 - 0.08 * this.G.mult;
+    m.next = this.t + seconds;
+    if (freq > 0) this.onTone(freq, seconds * 0.8, TUNE.volume);
   }
 
   enter(phase) {
@@ -307,7 +332,11 @@ export class Replay {
       this.F.reset_players();
       this.F.set_led(0);
     }
-    if (phase === 'round') this.sfx(11);
+    if (phase === 'round') {
+      this.sfx(11);
+      this.tune.note = 0;
+      this.tune.next = 0;
+    }
     if (phase === 'timeup') {
       G.tleft = 0;
       this.F.set_led(0);
@@ -383,6 +412,7 @@ export class Replay {
     if (G.mult === 2) led = 1;
     if (G.sh_st > 0) led = 2;
     F.set_led(led);
+    this.music();
   }
 
   /** The fish in player p's slot: on its way to the hook, or fleeing after it got away. */

@@ -30,7 +30,8 @@ interface Shown {
 function film(link: string) {
   const data = decode(link);
   const sounds: number[] = [];
-  const r = new Replay(data, (n: number) => sounds.push(n));
+  const tune: number[][] = [];
+  const r = new Replay(data, (n: number) => sounds.push(n), (f: number, sec: number, v: number) => tune.push([r.t, f, sec, v]));
   const shown: Shown[] = [];
   let pop = [0, 0];
   let shark = 0;
@@ -53,10 +54,27 @@ function film(link: string) {
       if (!r.lcd.get(60, 0) || !r.lcd.get(5, 126)) dark++;
     }
   }
-  return { data, r, shown, sounds, dark };
+  return { data, r, shown, sounds, dark, tune };
 }
 
 describe('Fish Duel DX replay page', () => {
+  it('plays the tune of the round between the jingles', () => {
+    const { tune, r } = film(LINK);
+    const T0 = r.t - r.tau;
+    // only in the round, the game's first notes, at the game's volume
+    expect(tune.every(([t]) => t - T0 > 0 && t - T0 < 60.1)).toBe(true);
+    expect(tune.slice(0, 7).map((n) => n[1])).toEqual([392, 494, 587, 494, 659, 587, 494]);
+    expect(tune.every((n) => n[3] === 25)).toBe(true);
+    // it starts after the start jingle (0.35 s), a note every 0.22 s, every 0.14 s at the end
+    expect(tune[0][0] - T0).toBeGreaterThan(0.3);
+    expect(tune[0][0] - T0).toBeLessThan(0.5);
+    const early = tune.filter(([t]) => t - T0 < 44);
+    const late = tune.filter(([t]) => t - T0 > 46);
+    expect(early.length).toBeGreaterThan(120);
+    expect(late.length / 14).toBeGreaterThan(early.length / 44);
+    expect(Math.min(...late.map((n) => n[2]))).toBeCloseTo(0.112, 3);
+  });
+
   it('reads the length of the round from the link (a game setting: 60, 90 or 30 s)', () => {
     // third pair: 45 * format + events; format 17 = 30 s
     const n = decode(LINK).events.length;
